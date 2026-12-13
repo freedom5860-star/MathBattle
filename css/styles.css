@@ -601,7 +601,7 @@ body.no-animation .ember { display: none; }
   .upgrade-layout { grid-template-columns: minmax(360px,.9fr) minmax(430px,1.1fr); align-items: stretch; min-height: 0; }
   .upgrade-layout .panel { padding: 14px 18px; min-height: 0; overflow: hidden; }
   .upgrade-hero { display: grid; grid-template-columns: minmax(210px, .95fr) minmax(190px, 1fr); align-items: center; text-align: left; gap: 8px; }
-  .upgrade-hero .hero-art { width: min(285px, 40vh); margin: 0 auto; }
+  .upgrade-hero .hero-art { width: min(248px, 36vh); margin: 0 auto; }
   .upgrade-detail .section-title { margin-bottom: 6px; }
   .special-copy { margin: 4px 0; }
   .benefit-list { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; margin: 6px 0; line-height: 1.45; font-size: .93rem; }
@@ -623,7 +623,7 @@ body.no-animation .ember { display: none; }
   .result-hero .hero-art { width: min(272px, 36vh); }
   .victory-banner { padding: 10px 16px 7px; }
   .victory-title { font-size: 3.2rem; }
-  .upgrade-hero .hero-art { width: min(238px, 34vh); }
+  .upgrade-hero .hero-art { width: min(218px, 32vh); }
   .upgrade-select { padding: 9px 14px; }
   .upgrade-weapon-grid .weapon-art-box { height: 50px; }
   .upgrade-weapon-grid .weapon-art-box svg { height: 50px; }
@@ -706,7 +706,7 @@ body.no-animation .ember { display: none; }
   .enemy-panel .enemy-grid, .weapon-panel .weapon-grid { flex: 1; align-items: stretch; }
   .enemy-card, .weapon-card { display: flex; flex-direction: column; align-items: center; justify-content: center; }
   .result-hero .hero-art { width: min(360px, 48vh); }
-  .upgrade-hero .hero-art { width: min(300px, 42vh); }
+  .upgrade-hero .hero-art { width: min(258px, 38vh); }
   .upgrade-hero-copy { position: relative; z-index: 2; }
   .benefit-list { grid-template-rows: repeat(3, auto); grid-auto-flow: column; }
 }
@@ -717,7 +717,7 @@ body.no-animation .ember { display: none; }
   .weapon-card .weapon-art-box { height: 104px; }
   .weapon-card .weapon-art-box svg { height: 104px; }
   .result-hero .hero-art { width: min(300px, 40vh); }
-  .upgrade-hero .hero-art { width: min(252px, 36vh); }
+  .upgrade-hero .hero-art { width: min(226px, 33vh); }
 }
 @media (max-width: 899px) {
   .game-title { font-size: clamp(1.45rem, 7.4vw, 2.2rem); }
@@ -770,4 +770,15 @@ body.no-animation .ember { display: none; }
 @media (min-width: 900px) and (max-height: 820px) {
   .enemy-panel .enemy-art { height: 92px; }
   .enemy-panel .enemy-art svg { max-height: 92px; }
+}
+
+/* E-design hero: keep the wider asymmetric silhouette clear of upgrade copy */
+@media (min-width: 900px) {
+  .upgrade-hero { grid-template-columns: 238px minmax(0, 1fr); gap: 14px; }
+  .upgrade-hero .hero-art { width: 232px; margin: 0; }
+  .upgrade-hero-copy { min-width: 0; }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .upgrade-hero { grid-template-columns: 208px minmax(0, 1fr); }
+  .upgrade-hero .hero-art { width: 202px; }
 }
