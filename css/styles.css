@@ -782,3 +782,46 @@ body.no-animation .ember { display: none; }
   .upgrade-hero { grid-template-columns: 208px minmax(0, 1fr); }
   .upgrade-hero .hero-art { width: 202px; }
 }
+
+/* Transparent protagonist image + SVG weapon/effect layers */
+.hero-composite {
+  position: relative; width: 100%; aspect-ratio: 1050 / 880; isolation: isolate;
+}
+.hero-layer { position: absolute; display: block; pointer-events: none; }
+.hero-weapon-layer, .hero-effect-layer { inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hero-weapon-layer { z-index: 1; }
+.hero-image-layer {
+  z-index: 2; left: 16.2%; top: 3.4%; width: 76.2%; height: auto;
+  user-select: none; -webkit-user-drag: none;
+}
+.hero-effect-layer { z-index: 3; }
+.hero-art .hero-composite, .battle-hero .hero-composite { width: 100%; }
+.battle-hero { width: min(282px, 56vw); left: -4%; bottom: -4px; }
+.weapon-effect { left: -3%; right: auto; top: -8%; width: 43%; }
+
+@media (min-width: 900px) {
+  .hero-art { width: min(326px, 46vh); margin: -10px auto -16px; }
+  .result-hero .hero-art { width: min(410px, 54vh); margin: -8px auto -14px; }
+  .upgrade-hero { grid-template-columns: 262px minmax(0, 1fr); gap: 10px; }
+  .upgrade-hero .hero-art { width: 256px; }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .hero-art { width: min(274px, 38vh); }
+  .result-hero .hero-art { width: min(342px, 44vh); }
+  .upgrade-hero { grid-template-columns: 232px minmax(0, 1fr); }
+  .upgrade-hero .hero-art { width: 226px; }
+}
+@media (max-width: 899px) {
+  .hero-panel { grid-template-columns: 168px minmax(0,1fr); }
+  .hero-panel .hero-art { width: 168px; }
+  .upgrade-hero { grid-template-columns: 162px minmax(0,1fr); }
+  .upgrade-hero .hero-art { width: 162px; }
+  .result-hero .hero-art { width: min(230px, 62vw); }
+  .battle-hero { width: 54vw; left: -5%; }
+  .battle-enemy { width: min(250px, 54vw); }
+}
+/* Keep combo effects centered on the image hero's weapon without hiding the hero */
+.weapon-effect { left: -5%; top: -5%; width: 37%; opacity: .3; }
+.weapon-effect.stage-1 { --effect-scale: .78; opacity: .58; }
+.weapon-effect.stage-2 { --effect-scale: .96; opacity: .76; }
+.weapon-effect.stage-3 { --effect-scale: 1.12; opacity: .88; }

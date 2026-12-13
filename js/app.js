@@ -677,11 +677,11 @@
       const particle = document.createElement('span');
       particle.className = `weapon-particle ${isThunder ? 'thunder-particle' : 'flame-particle'}`;
       // Particles start around the combo badge / lower field and gather
-      // toward the weapon held on the right side of the hero.
-      const startX = 34 + Math.random() * 34;
+      // toward the weapon held on the left side of the hero image.
+      const startX = 30 + Math.random() * 38;
       const startY = 42 + Math.random() * 42;
-      const targetX = 31 + Math.random() * 7;
-      const targetY = 24 + Math.random() * 24;
+      const targetX = 10 + Math.random() * 8;
+      const targetY = 18 + Math.random() * 26;
       particle.style.left = `${startX}%`;
       particle.style.top = `${startY}%`;
       particle.style.setProperty('--dx', `${(targetX - startX) * 3.2}px`);

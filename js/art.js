@@ -1,6 +1,18 @@
 (function (root) {
   'use strict';
 
+  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.1.4';
+
+  // Layered hero composition:
+  //   1. weapon layer (SVG today; can be swapped for a transparent weapon image)
+  //   2. protagonist image layer
+  //   3. effect layer (glow / stars / combo effects)
+  // Weapon anchors are in the 1050x880 hero-composite coordinate space.
+  const WEAPON_ANCHORS = Object.freeze({
+    flame_sword: Object.freeze({ x: 238, y: 318, angle: -4, scale: 1.92 }),
+    thunder_hammer: Object.freeze({ x: 238, y: 318, angle: -7, scale: 1.72 })
+  });
+
   function uid(value) {
     return String(value || 'art').replace(/[^a-zA-Z0-9_-]/g, '');
   }
@@ -14,142 +26,117 @@
     return result;
   }
 
-  function flameSwordGroup(level, enhancement) {
+  function weaponDefs(id) {
+    return `<defs>
+      <linearGradient id="blade-${id}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#94a3b8"/><stop offset="0.32" stop-color="#f8fafc"/>
+        <stop offset="0.58" stop-color="#bae6fd"/><stop offset="1" stop-color="#64748b"/>
+      </linearGradient>
+      <linearGradient id="gold-${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fef08a"/><stop offset="0.45" stop-color="#f59e0b"/><stop offset="1" stop-color="#92400e"/>
+      </linearGradient>
+      <linearGradient id="grip-${id}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#451a03"/><stop offset="0.45" stop-color="#92400e"/><stop offset="1" stop-color="#451a03"/>
+      </linearGradient>
+      <linearGradient id="hammer-metal-${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e2e8f0"/><stop offset="0.38" stop-color="#94a3b8"/>
+        <stop offset="0.72" stop-color="#64748b"/><stop offset="1" stop-color="#334155"/>
+      </linearGradient>
+      <radialGradient id="weapon-glow-${id}" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#fef9c3" stop-opacity="0.85"/>
+        <stop offset="0.55" stop-color="#facc15" stop-opacity="0.32"/>
+        <stop offset="1" stop-color="#facc15" stop-opacity="0"/>
+      </radialGradient>
+    </defs>`;
+  }
+
+  function flameSwordGroup(level, enhancement, id) {
     const evolved = level >= 5;
-    const flameOuter = evolved ? '#ff7a18' : '#f97316';
-    const flameInner = evolved ? '#ffe45c' : '#fbbf24';
     return `
       <g class="weapon-art flame-weapon">
-        ${evolved ? '<circle cx="0" cy="-72" r="62" fill="#fbbf24" opacity="0.2"/>' : ''}
-        <path d="M-22 -18 C-48 -58 -18 -78 -28 -122 C-8 -96 2 -112 0 -148 C24 -112 42 -92 25 -48 C18 -28 8 -18 -2 -8 Z" fill="${flameOuter}" opacity="0.95"/>
-        <path d="M-10 -24 C-24 -55 -4 -70 -8 -104 C8 -82 18 -72 12 -42 C8 -26 0 -18 -4 -12 Z" fill="${flameInner}"/>
-        <path d="M-8 -18 L0 -132 L13 -18 L4 2 L-5 2 Z" fill="#eef6ff" stroke="#64748b" stroke-width="4" stroke-linejoin="round"/>
-        <path d="M1 -122 L4 -16" stroke="#93c5fd" stroke-width="4" stroke-linecap="round"/>
-        <rect x="-30" y="-8" width="62" height="14" rx="7" fill="#d99a22" stroke="#7c4a03" stroke-width="3"/>
-        <circle cx="1" cy="-1" r="7" fill="#38bdf8" stroke="#075985" stroke-width="3"/>
-        <rect x="-6" y="5" width="13" height="38" rx="6" fill="#7c3f21" stroke="#4a2410" stroke-width="3"/>
-        <circle cx="1" cy="48" r="8" fill="#d99a22" stroke="#7c4a03" stroke-width="3"/>
-        ${enhancement ? stars(enhancement, -18, 66, 18, 7, '#facc15') : ''}
+        ${evolved ? `<circle cx="0" cy="-76" r="78" fill="url(#weapon-glow-${id})"/>` : ''}
+        <path d="M-30 -8 C-62 -54 -30 -82 -42 -132 C-18 -104 -6 -124 -2 -164 C28 -122 54 -96 34 -42 C26 -20 12 -8 -2 0 Z" fill="#c2410c" opacity="0.96"/>
+        <path d="M-22 -14 C-48 -56 -20 -80 -28 -124 C-8 -98 2 -114 0 -148 C24 -112 42 -92 25 -46 C18 -26 8 -16 -2 -8 Z" fill="#f97316"/>
+        <path d="M-12 -20 C-28 -54 -8 -72 -10 -106 C8 -84 20 -72 13 -40 C9 -24 0 -16 -5 -10 Z" fill="#fbbf24"/>
+        <path d="M-5 -24 C-12 -48 0 -62 -2 -86 C8 -68 13 -56 8 -36 C5 -25 0 -20 -3 -16 Z" fill="#fef9c3"/>
+        <path d="M-10 -16 L0 -138 L15 -16 L5 4 L-6 4 Z" fill="url(#blade-${id})" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M1 -126 L5 -18" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round"/>
+        <path d="M-38 -8 L40 -8 L30 8 L-28 8 Z" fill="url(#gold-${id})" stroke="#78350f" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M-30 -4 L32 -4" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="1" cy="0" r="8" fill="#38bdf8" stroke="#075985" stroke-width="3"/>
+        <circle cx="-2" cy="-3" r="2.5" fill="#e0f2fe"/>
+        <rect x="-7" y="7" width="15" height="42" rx="7" fill="url(#grip-${id})" stroke="#2d1708" stroke-width="3"/>
+        <path d="M-6 16 L8 22 M-6 28 L8 34 M-6 40 L8 46" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="1" cy="56" r="9" fill="url(#gold-${id})" stroke="#78350f" stroke-width="3"/>
+        ${enhancement ? stars(enhancement, -18, 76, 18, 7, '#facc15') : ''}
       </g>`;
   }
 
-  function thunderHammerGroup(level, enhancement) {
+  function thunderHammerGroup(level, enhancement, id) {
     const evolved = level >= 5;
     return `
       <g class="weapon-art thunder-weapon">
-        ${evolved ? '<circle cx="0" cy="-82" r="64" fill="#facc15" opacity="0.2"/>' : ''}
-        <path d="M-48 -132 L-18 -92 L-38 -88 L-4 -42 L-12 -86 L8 -90 Z" fill="#fde047" stroke="#ca8a04" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M38 -140 L22 -104 L42 -100 L16 -58 L20 -96 L2 -102 Z" fill="#fef08a" stroke="#ca8a04" stroke-width="3" stroke-linejoin="round"/>
-        <rect x="-7" y="-72" width="15" height="112" rx="7" fill="#8a5527" stroke="#4a2b12" stroke-width="4"/>
-        <path d="M-58 -142 L48 -142 L62 -118 L52 -72 L-48 -72 L-62 -116 Z" fill="#64748b" stroke="#263449" stroke-width="5" stroke-linejoin="round"/>
-        <path d="M-48 -132 L38 -132 L48 -116 L40 -84 L-40 -84 L-50 -114 Z" fill="#94a3b8"/>
-        <path d="M-18 -128 L2 -104 L-12 -100 L14 -78" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="0" cy="-108" r="11" fill="#facc15" stroke="#a16207" stroke-width="3"/>
-        ${enhancement ? stars(enhancement, -18, 58, 18, 7, '#fde047') : ''}
+        ${evolved ? `<circle cx="0" cy="-86" r="82" fill="url(#weapon-glow-${id})"/>` : ''}
+        <path d="M-58 -142 L-24 -94 L-46 -88 L-8 -38 L-16 -88 L6 -94 Z" fill="#fde047" stroke="#a16207" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M46 -150 L28 -106 L50 -102 L20 -54 L24 -98 L4 -104 Z" fill="#fef08a" stroke="#a16207" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="-8" y="-76" width="17" height="122" rx="8" fill="url(#grip-${id})" stroke="#2d1708" stroke-width="4"/>
+        <path d="M-7 -54 L9 -46 M-7 -30 L9 -22 M-7 -6 L9 2 M-7 18 L9 26" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M-64 -150 L54 -150 L70 -122 L58 -70 L-54 -70 L-70 -120 Z" fill="url(#hammer-metal-${id})" stroke="#1e293b" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M-54 -140 L44 -140 L56 -120 L47 -82 L-45 -82 L-56 -118 Z" fill="#cbd5e1" opacity="0.72"/>
+        <path d="M-64 -150 L54 -150 L62 -136 L-56 -136 Z" fill="#f8fafc" opacity="0.8"/>
+        <path d="M-56 -82 L48 -82 L58 -70 L-54 -70 Z" fill="url(#gold-${id})" opacity="0.92"/>
+        <path d="M-24 -132 L4 -104 L-14 -98 L20 -72" fill="none" stroke="#fde047" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M-24 -132 L4 -104 L-14 -98 L20 -72" fill="none" stroke="#fff7cc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="0" cy="-110" r="13" fill="url(#gold-${id})" stroke="#854d0e" stroke-width="3"/>
+        <circle cx="-4" cy="-115" r="4" fill="#fef9c3"/>
+        <circle cx="1" cy="52" r="8" fill="url(#gold-${id})" stroke="#78350f" stroke-width="3"/>
+        ${enhancement ? stars(enhancement, -18, 72, 18, 7, '#fde047') : ''}
       </g>`;
   }
 
-  function weaponGroup(weaponId, level, enhancement) {
+  function weaponGroup(weaponId, level, enhancement, id) {
     return weaponId === 'thunder_hammer'
-      ? thunderHammerGroup(level || 1, enhancement || 0)
-      : flameSwordGroup(level || 1, enhancement || 0);
+      ? thunderHammerGroup(level || 1, enhancement || 0, id)
+      : flameSwordGroup(level || 1, enhancement || 0, id);
   }
 
   function weaponSVG(weaponId, options) {
     const opts = options || {};
-    return `<svg viewBox="-95 -175 190 265" role="img" aria-label="${weaponId === 'thunder_hammer' ? 'サンダーハンマー' : 'フレイムソード'}">${weaponGroup(weaponId, opts.level, opts.enhancement)}</svg>`;
+    const id = uid(opts.uid || weaponId || 'weapon');
+    return `<svg viewBox="-105 -190 210 285" role="img" aria-label="${weaponId === 'thunder_hammer' ? 'サンダーハンマー' : 'フレイムソード'}">${weaponDefs(id)}${weaponGroup(weaponId, opts.level, opts.enhancement, id)}</svg>`;
   }
 
-  function heroSVG(weaponId, options) {
+  function heroArt(weaponId, options) {
     const opts = options || {};
     const level = opts.level || 1;
     const enhancement = opts.enhancement || 0;
     const id = uid(opts.uid || 'hero');
     const evolved = level >= 5;
+    const anchor = WEAPON_ANCHORS[weaponId] || WEAPON_ANCHORS.flame_sword;
+    const weaponName = weaponId === 'thunder_hammer' ? 'サンダーハンマー' : 'フレイムソード';
     return `
-    <svg viewBox="0 0 360 352" role="img" aria-label="赤いスカーフと星の鎧を身につけ、武器を持った主人公">
-      <defs>
-        <linearGradient id="cape-${id}" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#2563eb"/><stop offset="0.55" stop-color="#172554"/><stop offset="1" stop-color="#0b1533"/>
-        </linearGradient>
-        <linearGradient id="armor-${id}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#f8fafc"/><stop offset="0.52" stop-color="#cbd5e1"/><stop offset="1" stop-color="#7c8da6"/>
-        </linearGradient>
-        <linearGradient id="scarf-${id}" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stop-color="#ef4444"/><stop offset="1" stop-color="#991b1b"/>
-        </linearGradient>
-      </defs>
-      ${evolved ? '<ellipse cx="178" cy="178" rx="142" ry="158" fill="#facc15" opacity="0.16"/><ellipse cx="178" cy="178" rx="116" ry="132" fill="none" stroke="#fde047" stroke-width="3" opacity="0.55"/>' : ''}
-      <!-- Large asymmetric blue cape: the main hero silhouette -->
-      <path d="M138 126 C82 140 48 196 34 306 L78 264 L92 326 L124 252 L146 300 L158 178 Z" fill="url(#cape-${id})" stroke="#0b1533" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M216 128 C264 142 296 190 306 272 L264 240 L252 300 L226 234 L206 176 Z" fill="url(#cape-${id})" stroke="#0b1533" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M48 282 L88 300 L78 264 M286 252 L254 272 L264 240" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linejoin="round" opacity="0.9"/>
-      <path d="M196 116 C238 100 278 104 314 82 L302 112 L330 104 C306 136 258 146 214 136 Z" fill="url(#scarf-${id})" stroke="#7f1d1d" stroke-width="4" stroke-linejoin="round"/>
-      <!-- Long, slim legs in a dynamic staggered stance -->
-      <path d="M146 222 L118 292 L146 300 L166 248 Z" fill="#1d4ed8" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M196 222 L230 286 L204 298 L180 248 Z" fill="#173f9e" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
-      <!-- Armored shin guards with star motifs -->
-      <path d="M116 272 L148 278 L144 316 L118 314 Z" fill="url(#armor-${id})" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M202 272 L232 266 L240 304 L210 312 Z" fill="url(#armor-${id})" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
-      ${stars(1, 132, 294, 0, 10, '#f59e0b')}
-      ${stars(1, 221, 288, 0, 9, '#f59e0b')}
-      <path d="M112 310 L146 312 L156 330 L150 342 L88 342 L98 322 Z" fill="#475569" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M204 308 L240 302 L264 322 L262 340 L198 340 L196 322 Z" fill="#475569" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M104 326 L146 328 M206 324 L248 320" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-      <!-- Slim torso: silver breastplate tapering to the waist -->
-      <path d="M126 138 C144 124 204 124 222 140 L214 228 C190 240 154 240 132 228 Z" fill="#1e3a8a" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M132 140 L174 164 L216 140 L210 206 L174 228 L138 206 Z" fill="url(#armor-${id})" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M174 164 L174 224 M140 182 L208 182" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/>
-      <path d="M132 140 L174 164 L216 140 L208 128 L174 148 L140 128 Z" fill="#f59e0b" stroke="#92400e" stroke-width="3" stroke-linejoin="round"/>
-      ${stars(1, 174, 198, 0, 24, '#facc15')}
-      ${stars(1, 174, 198, 0, 13, '#f59e0b')}
-      <!-- Leather belt and pouches -->
-      <path d="M128 220 L220 220 L218 242 L130 242 Z" fill="#6b3f1d" stroke="#2d1708" stroke-width="4" stroke-linejoin="round"/>
-      <rect x="160" y="218" width="30" height="26" rx="5" fill="#facc15" stroke="#854d0e" stroke-width="4"/>
-      <path d="M175 223 L182 231 L175 239 L168 231 Z" fill="#38bdf8" stroke="#075985" stroke-width="2"/>
-      <path d="M116 224 L142 224 L140 254 L118 250 Z" fill="#8a5527" stroke="#3f2410" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M204 224 L230 224 L228 254 L206 250 Z" fill="#8a5527" stroke="#3f2410" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M118 236 L140 236 M206 236 L228 236" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
-      <!-- Left arm with one oversized pauldron -->
-      <path d="M128 146 C100 158 82 184 78 216 L110 224 C114 198 126 178 142 166 Z" fill="#1d4ed8" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M66 146 C72 116 108 102 136 116 C152 124 154 148 140 164 C116 180 78 176 66 146Z" fill="url(#armor-${id})" stroke="#334155" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M72 142 C92 158 122 160 144 146" fill="none" stroke="#f59e0b" stroke-width="7" stroke-linecap="round"/>
-      ${stars(1, 108, 132, 0, 16, '#facc15')}
-      <circle cx="86" cy="228" r="15" fill="#ffd9b3" stroke="#9a5a33" stroke-width="4"/>
-      <path d="M74 222 L98 222 M76 234 L96 234" stroke="#9a5a33" stroke-width="3" stroke-linecap="round"/>
-      <!-- Right arm, smaller pauldron, interchangeable weapon -->
-      <path d="M214 146 C242 152 262 168 274 190 L244 208 C236 188 222 172 204 162 Z" fill="#1d4ed8" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M202 132 C224 120 248 128 254 148 L232 170 C214 164 200 150 202 132Z" fill="url(#armor-${id})" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M208 142 L246 152" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
-      <g transform="translate(282 184) rotate(13) scale(0.84)">${weaponGroup(weaponId, level, enhancement)}</g>
-      <circle cx="282" cy="192" r="15" fill="#ffd9b3" stroke="#9a5a33" stroke-width="4"/>
-      <path d="M270 186 L294 186 M272 198 L292 198" stroke="#9a5a33" stroke-width="3" stroke-linecap="round"/>
-      <!-- Flowing red scarf: signature accent, no hood -->
-      <path d="M132 118 C152 104 196 104 216 120 L208 146 C188 134 158 134 140 146 Z" fill="url(#scarf-${id})" stroke="#7f1d1d" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M146 128 C168 118 192 118 206 128" fill="none" stroke="#fca5a5" stroke-width="4" stroke-linecap="round"/>
-      <!-- Smaller, sharper face -->
-      <g transform="translate(21 0) scale(0.88)">
-      <path d="M136 76 C136 48 154 34 176 34 C198 34 216 50 216 78 C216 104 204 126 188 134 C168 142 146 128 140 104 C137 94 136 85 136 76Z" fill="#ffe0bd" stroke="#9a5a33" stroke-width="4" stroke-linejoin="round"/>
-      <circle cx="134" cy="88" r="9" fill="#ffe0bd" stroke="#9a5a33" stroke-width="3"/>
-      <circle cx="218" cy="88" r="9" fill="#ffe0bd" stroke="#9a5a33" stroke-width="3"/>
-      <!-- Spiky, windswept brown hair -->
-      <path d="M126 88 C112 58 128 34 150 28 L142 10 L168 24 L176 4 L190 24 L218 8 L210 30 C234 38 240 64 228 92 L210 66 L200 92 L184 60 L166 90 L150 58 L138 90 L128 68 Z" fill="#5b3418" stroke="#2d1708" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M146 42 L166 28 M184 42 L204 28 M160 58 L176 40" fill="none" stroke="#a16207" stroke-width="4" stroke-linecap="round"/>
-      <!-- Confident, energetic expression -->
-      <path d="M142 88 L166 94 M210 88 L186 94" stroke="#2d1708" stroke-width="6" stroke-linecap="round"/>
-      <path d="M144 104 C152 96 164 96 170 104 C162 110 150 110 144 104Z" fill="#fff"/>
-      <path d="M184 104 C190 96 202 96 210 104 C202 110 190 110 184 104Z" fill="#fff"/>
-      <ellipse cx="158" cy="104" rx="5" ry="7" fill="#1c0f06"/>
-      <ellipse cx="196" cy="104" rx="5" ry="7" fill="#1c0f06"/>
-      <circle cx="160" cy="101" r="2" fill="#fff"/><circle cx="198" cy="101" r="2" fill="#fff"/>
-      <path d="M177 106 L172 118 L180 118" fill="none" stroke="#c07a45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M156 124 C168 136 190 134 202 120 C198 140 164 144 156 124Z" fill="#7c2d12" stroke="#7c2d12" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M160 126 C172 132 190 130 198 122 L194 130 C182 136 168 134 162 130Z" fill="#fff"/>
-      <ellipse cx="144" cy="118" rx="7" ry="4" fill="#fda4af" opacity="0.45"/>
-      <ellipse cx="210" cy="118" rx="7" ry="4" fill="#fda4af" opacity="0.45"/>
-      </g>
-      ${evolved ? stars(3, 138, 24, 38, 9, '#fde047') : ''}
-    </svg>`;
+    <div class="hero-composite${evolved ? ' hero-evolved' : ''}" role="img" aria-label="赤いスカーフと星の鎧を身につけ、${weaponName}を持った主人公">
+      <svg class="hero-layer hero-weapon-layer" viewBox="0 0 1050 880" aria-hidden="true" focusable="false">
+        ${weaponDefs(id)}
+        <g transform="translate(${anchor.x} ${anchor.y}) rotate(${anchor.angle}) scale(${anchor.scale})">
+          ${weaponGroup(weaponId, level, enhancement, id)}
+        </g>
+      </svg>
+      <img class="hero-layer hero-image-layer" src="${HERO_IMAGE_SRC}" alt="" aria-hidden="true" draggable="false">
+      <svg class="hero-layer hero-effect-layer" viewBox="0 0 1050 880" aria-hidden="true" focusable="false">
+        ${evolved ? `
+          <ellipse cx="560" cy="438" rx="430" ry="420" fill="none" stroke="#fde047" stroke-width="5" opacity="0.5"/>
+          <ellipse cx="560" cy="438" rx="392" ry="382" fill="#facc15" opacity="0.08"/>
+          ${stars(3, 452, 54, 92, 17, '#fde047')}
+        ` : ''}
+        ${enhancement ? stars(enhancement, 150, 470, 34, 12, '#fde047') : ''}
+      </svg>
+    </div>`;
+  }
+
+  // Backwards-compatible name used by app.js.
+  function heroSVG(weaponId, options) {
+    return heroArt(weaponId, options);
   }
 
   function slimeSVG() {
@@ -223,5 +210,5 @@
     return slimeSVG();
   }
 
-  root.ComboArt = { heroSVG, enemySVG, weaponSVG };
+  root.ComboArt = { heroArt, heroSVG, enemySVG, weaponSVG, WEAPON_ANCHORS, HERO_IMAGE_SRC };
 })(typeof self !== 'undefined' ? self : this);
