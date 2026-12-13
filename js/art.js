@@ -67,44 +67,69 @@
     const id = uid(opts.uid || 'hero');
     const evolved = level >= 5;
     return `
-    <svg viewBox="0 0 340 330" role="img" aria-label="武器を持った主人公">
+    <svg viewBox="0 0 360 340" role="img" aria-label="武器を持った主人公">
       <defs>
         <linearGradient id="cape-${id}" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#172554"/>
+          <stop offset="0" stop-color="#1d4ed8"/><stop offset="0.55" stop-color="#172554"/><stop offset="1" stop-color="#0b1533"/>
         </linearGradient>
         <linearGradient id="cloth-${id}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/>
+          <stop offset="0" stop-color="#2f6df6"/><stop offset="1" stop-color="#173f9e"/>
+        </linearGradient>
+        <linearGradient id="armor-${id}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e8eef8"/><stop offset="0.55" stop-color="#9fb2cc"/><stop offset="1" stop-color="#64748b"/>
         </linearGradient>
       </defs>
-      ${evolved ? '<ellipse cx="160" cy="170" rx="128" ry="145" fill="#facc15" opacity="0.16"/>' : ''}
-      <path d="M112 118 C55 150 34 230 48 292 C82 268 104 278 126 300 L150 190 Z" fill="url(#cape-${id})" stroke="#172554" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M205 126 C260 150 282 218 268 282 C238 254 218 268 198 292 L184 188 Z" fill="url(#cape-${id})" stroke="#172554" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M126 238 L104 302 L142 302 L154 252 Z" fill="#334155" stroke="#172554" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M190 238 L218 302 L180 302 L168 252 Z" fill="#334155" stroke="#172554" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M96 296 L146 296 L150 316 L88 316 C84 306 88 299 96 296Z" fill="#7c3f21" stroke="#3f2010" stroke-width="4"/>
-      <path d="M176 296 L228 296 C238 300 240 308 236 316 L172 316Z" fill="#7c3f21" stroke="#3f2010" stroke-width="4"/>
-      <path d="M105 142 C118 122 202 122 216 144 L228 248 C190 264 132 264 94 248 Z" fill="url(#cloth-${id})" stroke="#172554" stroke-width="5" stroke-linejoin="round"/>
-      <path d="M104 146 L160 190 L218 146 L205 128 L160 158 L116 128Z" fill="#1e40af" stroke="#fbbf24" stroke-width="5" stroke-linejoin="round"/>
-      <rect x="104" y="218" width="116" height="22" rx="8" fill="#7c3f21" stroke="#3f2010" stroke-width="4"/>
-      <rect x="146" y="216" width="32" height="26" rx="5" fill="#facc15" stroke="#854d0e" stroke-width="4"/>
-      <circle cx="160" cy="196" r="7" fill="#e0f2fe" stroke="#fbbf24" stroke-width="3"/>
-      <path d="M108 154 C76 172 62 204 70 232 L102 224 C100 202 108 184 124 170Z" fill="#2563eb" stroke="#172554" stroke-width="5" stroke-linejoin="round"/>
-      <circle cx="76" cy="238" r="17" fill="#ffd9b3" stroke="#9a5a33" stroke-width="4"/>
-      <path d="M205 154 C236 160 252 176 258 198 L228 214 C220 196 208 184 194 176Z" fill="#2563eb" stroke="#172554" stroke-width="5" stroke-linejoin="round"/>
-      <g transform="translate(252 190) rotate(13) scale(0.82)">${weaponGroup(weaponId, level, enhancement)}</g>
-      <circle cx="252" cy="198" r="17" fill="#ffd9b3" stroke="#9a5a33" stroke-width="4"/>
-      <path d="M84 104 C82 42 124 14 164 14 C214 14 242 52 238 112 C224 82 202 62 164 62 C126 62 98 82 84 104Z" fill="#2563eb" stroke="#172554" stroke-width="6" stroke-linejoin="round"/>
-      <path d="M92 104 C104 68 132 50 164 50 C198 50 224 72 232 106" fill="none" stroke="#fbbf24" stroke-width="7" stroke-linecap="round"/>
-      <ellipse cx="162" cy="112" rx="58" ry="54" fill="#ffe0bd" stroke="#9a5a33" stroke-width="4"/>
-      <path d="M104 96 C112 58 142 44 170 50 C202 56 220 76 222 102 C202 82 188 92 172 76 C154 94 132 76 118 96 C110 104 104 104 104 96Z" fill="#6b3f22"/>
-      <path d="M116 104 L147 114 M208 104 L177 114" stroke="#4a2b12" stroke-width="6" stroke-linecap="round"/>
-      <ellipse cx="134" cy="124" rx="8" ry="11" fill="#2b1608"/>
-      <ellipse cx="190" cy="124" rx="8" ry="11" fill="#2b1608"/>
-      <circle cx="137" cy="120" r="3" fill="#fff"/><circle cx="193" cy="120" r="3" fill="#fff"/>
-      <path d="M146 150 C156 158 170 158 180 148" fill="none" stroke="#9a3412" stroke-width="5" stroke-linecap="round"/>
-      <ellipse cx="116" cy="144" rx="10" ry="6" fill="#fda4af" opacity="0.75"/>
-      <ellipse cx="208" cy="144" rx="10" ry="6" fill="#fda4af" opacity="0.75"/>
-      ${stars(evolved ? 3 : 1, evolved ? 132 : 160, 34, 28, 10, '#fde047')}
+      ${evolved ? '<ellipse cx="172" cy="172" rx="140" ry="152" fill="#facc15" opacity="0.17"/><ellipse cx="172" cy="172" rx="112" ry="126" fill="none" stroke="#fde047" stroke-width="3" opacity="0.55"/>' : ''}
+      <!-- Flowing, pointed cape -->
+      <path d="M126 112 C72 126 38 184 26 292 L72 252 L88 310 L122 242 L142 286 L154 176 Z" fill="url(#cape-${id})" stroke="#0b1533" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M214 118 C262 138 292 188 300 268 L258 238 L244 292 L216 232 L198 176 Z" fill="url(#cape-${id})" stroke="#0b1533" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M44 268 L88 286 L76 252" fill="none" stroke="#fbbf24" stroke-width="4" stroke-linejoin="round" opacity="0.9"/>
+      <!-- Legs in a ready stance -->
+      <path d="M132 238 L104 302 L140 306 L156 254 Z" fill="#263449" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M196 238 L232 300 L196 306 L176 254 Z" fill="#263449" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M104 286 L142 288 L148 306 L142 320 L82 320 L92 300 Z" fill="#5b3418" stroke="#2d1708" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M194 288 L234 286 L254 306 L252 320 L190 320 L188 304 Z" fill="#5b3418" stroke="#2d1708" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M108 288 L140 290 M196 290 L230 288" stroke="#d99a22" stroke-width="5" stroke-linecap="round"/>
+      <!-- Torso and armor -->
+      <path d="M112 142 C128 124 204 124 222 144 L232 246 C196 262 138 262 102 246 Z" fill="url(#cloth-${id})" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M126 146 L168 176 L210 146 L220 202 L168 226 L114 202 Z" fill="url(#armor-${id})" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M168 176 L168 224 M126 164 L210 164" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+      <path d="M112 144 L168 190 L224 144 L210 124 L168 154 L126 124 Z" fill="#132c63" stroke="#fbbf24" stroke-width="5" stroke-linejoin="round"/>
+      <rect x="108" y="224" width="120" height="22" rx="7" fill="#5b3418" stroke="#2d1708" stroke-width="4"/>
+      <rect x="152" y="221" width="34" height="28" rx="5" fill="#facc15" stroke="#854d0e" stroke-width="4"/>
+      <path d="M169 226 L176 235 L169 244 L162 235 Z" fill="#38bdf8" stroke="#075985" stroke-width="2"/>
+      <path d="M196 228 L226 228 L222 254 L198 250 Z" fill="#7c4a21" stroke="#3f2410" stroke-width="3" stroke-linejoin="round"/>
+      <!-- Left arm, guarding -->
+      <path d="M116 150 C84 164 64 192 62 224 L98 230 C100 206 110 186 128 172 Z" fill="#1d4ed8" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M82 138 C104 126 126 132 134 150 L112 176 C92 172 78 158 82 138Z" fill="url(#armor-${id})" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M88 146 L122 158" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="72" cy="234" r="16" fill="#ffd9b3" stroke="#9a5a33" stroke-width="4"/>
+      <path d="M60 228 L84 228 M62 240 L82 240" stroke="#9a5a33" stroke-width="3" stroke-linecap="round"/>
+      <!-- Right arm and interchangeable weapon -->
+      <path d="M214 150 C244 156 264 174 274 196 L242 214 C234 194 220 180 202 170 Z" fill="#1d4ed8" stroke="#101827" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M202 136 C226 126 248 134 254 154 L230 178 C212 172 200 156 202 136Z" fill="url(#armor-${id})" stroke="#334155" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M210 146 L244 156" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+      <g transform="translate(274 196) rotate(14) scale(0.86)">${weaponGroup(weaponId, level, enhancement)}</g>
+      <circle cx="274" cy="204" r="16" fill="#ffd9b3" stroke="#9a5a33" stroke-width="4"/>
+      <path d="M262 198 L286 198 M264 210 L284 210" stroke="#9a5a33" stroke-width="3" stroke-linecap="round"/>
+      <!-- Pointed hood behind the head -->
+      <path d="M100 118 C88 52 124 14 172 10 L246 30 L216 58 C240 76 248 108 236 146 L220 102 C204 66 132 62 112 104 Z" fill="#1d4ed8" stroke="#0b1533" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M108 108 C122 62 154 44 184 48 C214 52 232 76 236 108" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
+      <!-- Sharper face and hair -->
+      <path d="M112 84 C112 50 138 34 168 34 C200 34 224 52 224 86 C224 116 208 144 184 154 C158 164 132 150 120 128 C114 114 112 100 112 84Z" fill="#ffe0bd" stroke="#9a5a33" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M104 96 C102 58 130 36 166 38 C202 40 228 62 228 98 L208 76 L196 100 L178 70 L158 98 L140 68 L124 98 L112 74 Z" fill="#4a2b16" stroke="#2d1708" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M126 58 C146 46 174 44 198 54 M142 70 L158 54 M178 70 L194 54" fill="none" stroke="#8a5527" stroke-width="4" stroke-linecap="round"/>
+      <path d="M118 104 L150 112 M218 104 L186 112" stroke="#2d1708" stroke-width="7" stroke-linecap="round"/>
+      <path d="M122 124 C132 114 148 114 156 124 C146 132 132 132 122 124Z" fill="#fff"/>
+      <path d="M180 124 C188 114 204 114 214 124 C204 132 190 132 180 124Z" fill="#fff"/>
+      <ellipse cx="140" cy="124" rx="6" ry="8" fill="#1c0f06"/>
+      <ellipse cx="196" cy="124" rx="6" ry="8" fill="#1c0f06"/>
+      <circle cx="142" cy="121" r="2" fill="#fff"/><circle cx="198" cy="121" r="2" fill="#fff"/>
+      <path d="M168 126 L162 140 L172 140" fill="none" stroke="#c07a45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M148 150 C160 156 176 154 188 144" fill="none" stroke="#8a3b12" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="122" cy="142" rx="8" ry="4" fill="#fda4af" opacity="0.45"/>
+      <ellipse cx="214" cy="142" rx="8" ry="4" fill="#fda4af" opacity="0.45"/>
+      ${stars(evolved ? 3 : 1, evolved ? 142 : 170, 28, 28, 9, '#fde047')}
     </svg>`;
   }
 

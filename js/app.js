@@ -240,13 +240,16 @@
     const enhanceReady = canEnhanceAny(current);
 
     screens.home.innerHTML = `
+      <div class="home-shell">
+      <div class="home-header">
       ${titleBlock()}
-      <div class="top-bar" style="margin-top:14px">
+      <div class="top-bar home-top-bar">
         <span class="profile-chip">
           <span class="avatar-dot" style="background:${colorValue(current.color)}">${escapeHtml(current.name.slice(0, 1))}</span>
           ${escapeHtml(current.name)}
         </span>
         ${resourceBar(current)}
+      </div>
       </div>
       <div class="home-layout">
         <section class="panel hero-panel" aria-label="主人公と装備中の武器">
@@ -264,8 +267,7 @@
             : `つぎのレベルまで あと ${equippedSummary.progress.remaining} EXP`}</p>
         </section>
 
-        <div>
-          <section class="panel" aria-labelledby="enemy-select-title">
+          <section class="panel enemy-panel" aria-labelledby="enemy-select-title">
             <h2 class="section-title" id="enemy-select-title">たたかう てきを えらぼう</h2>
             <div class="enemy-grid">
               ${Data.ENEMIES.map((enemy) => {
@@ -283,7 +285,7 @@
             <p class="muted center" id="enemy-description">${escapeHtml(Data.enemyById(selectedEnemyId).description)}</p>
           </section>
 
-          <section class="panel" style="margin-top:16px" aria-labelledby="weapon-select-title">
+          <section class="panel weapon-panel" aria-labelledby="weapon-select-title">
             <h2 class="section-title" id="weapon-select-title"><ruby>武器<rt>ぶき</rt></ruby>を えらぼう</h2>
             <div class="weapon-grid">
               ${Data.WEAPONS.map((weapon) => {
@@ -298,16 +300,16 @@
               }).join('')}
             </div>
           </section>
-        </div>
+      </div>
 
-        <section class="panel wide">
+        <section class="panel home-command">
           <button id="start-battle" class="btn btn-primary start-button">⚔️ バトル スタート！</button>
           <div class="home-actions" style="margin-top:14px">
             <button id="open-upgrade" class="btn btn-gold ${enhanceReady ? 'enhance-ready' : ''}">🔨 <ruby>武器<rt>ぶき</rt></ruby>を <ruby>強化<rt>きょうか</rt></ruby>${enhanceReady ? '<span class="notice-dot">!</span>' : ''}</button>
             <button id="toggle-records" class="btn">🏆 きろく</button>
             <button id="toggle-settings" class="btn">⚙️ せってい</button>
           </div>
-          <div id="records-panel" hidden style="margin-top:18px">
+          <div id="records-panel" class="home-popover" hidden>
             <h3>きろく</h3>
             <div class="records-grid">
               <div class="record-box"><span>自己ベストコンボ</span><strong>${current.records.bestCombo}</strong></div>
@@ -316,7 +318,7 @@
               <div class="record-box"><span>勝った回数</span><strong>${current.records.totalWins}</strong></div>
             </div>
           </div>
-          <div id="settings-panel" hidden style="margin-top:18px">
+          <div id="settings-panel" class="home-popover" hidden>
             <h3>せってい</h3>
             <div class="settings-row">
               <span><strong>効果音</strong><br><span class="muted small">正解や攻撃の音</span></span>
@@ -359,11 +361,15 @@
     });
     document.getElementById('toggle-records').addEventListener('click', () => {
       const panel = document.getElementById('records-panel');
+      const other = document.getElementById('settings-panel');
       panel.hidden = !panel.hidden;
+      if (!panel.hidden) other.hidden = true;
     });
     document.getElementById('toggle-settings').addEventListener('click', () => {
       const panel = document.getElementById('settings-panel');
+      const other = document.getElementById('records-panel');
       panel.hidden = !panel.hidden;
+      if (!panel.hidden) other.hidden = true;
     });
     document.getElementById('setting-sound').addEventListener('change', (event) => {
       current.settings.sound = event.target.checked;
@@ -378,7 +384,7 @@
     showScreen('home');
   }
 
-  function renderUpgrade(message) {
+  function renderUpgrade(message, success) {
     const current = profile();
     if (!current) { renderProfiles(); return; }
     if (!upgradeWeaponId) upgradeWeaponId = current.equippedWeaponId;
@@ -389,18 +395,21 @@
       ? { exp: summary.state.exp, enhancement: summary.state.enhancement + 1 }
       : summary.state;
     const nextAttack = Logic.effectiveAttack(weapon, nextState);
-    const affordable = cost && current.coins >= cost.coins && current.stones >= cost.stones;
+    const affordable = Boolean(cost && current.coins >= cost.coins && current.stones >= cost.stones);
 
     screens.upgrade.innerHTML = `
-      <div class="top-bar">
+      <div class="upgrade-shell">
+      <div class="top-bar upgrade-top-bar">
         <button id="upgrade-back" class="btn btn-ghost">← ホーム</button>
         ${resourceBar(current)}
       </div>
-      <div class="panel" style="margin-bottom:16px">
-        <h1 class="section-title" id="upgrade-title">🔨 <ruby>武器<rt>ぶき</rt></ruby>を きたえよう</h1>
-        <p class="muted">バトルで経験値を集めるとレベルが上がり、コインと<ruby>強化石<rt>きょうかせき</rt></ruby>でさらに強くできます。</p>
-        ${message ? `<div class="unlock-banner">${escapeHtml(message)}</div>` : ''}
-        <div class="weapon-grid">
+      <div class="panel upgrade-select">
+        <div class="upgrade-select-copy">
+          <h1 class="section-title" id="upgrade-title">🔨 <ruby>武器<rt>ぶき</rt></ruby>を きたえよう</h1>
+          <p class="muted">バトルで経験値を集めるとレベルが上がり、コインと<ruby>強化石<rt>きょうかせき</rt></ruby>でさらに強くできます。</p>
+          ${message && !success ? `<div class="unlock-banner">${escapeHtml(message)}</div>` : ''}
+        </div>
+        <div class="weapon-grid upgrade-weapon-grid">
           ${Data.WEAPONS.map((item) => {
             const itemSummary = weaponSummary(current, item);
             const ready = Logic.canEnhance(current, item.id);
@@ -420,38 +429,60 @@
             enhancement: summary.state.enhancement,
             uid: 'upgrade-hero'
           })}</div>
-          <h2>${weapon.name}</h2>
-          <p class="level-stars" style="font-size:1.4rem">${'★'.repeat(summary.progress.level)}${'☆'.repeat(5 - summary.progress.level)}</p>
-          <p><strong>Lv${summary.progress.level}</strong>${summary.state.enhancement ? ` ／ <ruby>強化<rt>きょうか</rt></ruby> +${summary.state.enhancement}` : ''}</p>
-          <div class="exp-track"><div class="exp-fill" style="width:${Math.round(summary.progress.ratio * 100)}%"></div></div>
-          <p class="muted">${summary.progress.nextThreshold === null
-            ? `EXP ${summary.state.exp} ／ レベルMAX`
-            : `EXP ${summary.state.exp} ／ つぎまで あと ${summary.progress.remaining}`}</p>
-          <button id="equip-weapon" class="btn ${current.equippedWeaponId === weapon.id ? '' : 'btn-blue'}" ${current.equippedWeaponId === weapon.id ? 'disabled' : ''}>
-            ${current.equippedWeaponId === weapon.id ? 'そうび中' : 'この武器を そうびする'}
-          </button>
+          <div class="upgrade-hero-copy">
+            <h2>${weapon.name}</h2>
+            <p class="level-stars">${'★'.repeat(summary.progress.level)}${'☆'.repeat(5 - summary.progress.level)}</p>
+            <p><strong>Lv${summary.progress.level}</strong>${summary.state.enhancement ? ` ／ <ruby>強化<rt>きょうか</rt></ruby> +${summary.state.enhancement}` : ''}</p>
+            <div class="exp-track"><div class="exp-fill" style="width:${Math.round(summary.progress.ratio * 100)}%"></div></div>
+            <p class="muted">${summary.progress.nextThreshold === null
+              ? `EXP ${summary.state.exp} ／ レベルMAX`
+              : `EXP ${summary.state.exp} ／ つぎまで あと ${summary.progress.remaining}`}</p>
+            <button id="equip-weapon" class="btn ${current.equippedWeaponId === weapon.id ? '' : 'btn-blue'}" ${current.equippedWeaponId === weapon.id ? 'disabled' : ''}>
+              ${current.equippedWeaponId === weapon.id ? 'そうび中' : 'この武器を そうびする'}
+            </button>
+          </div>
         </section>
-        <section class="panel">
+        <section class="panel upgrade-detail">
           <h2 class="section-title">つよさ</h2>
-          <p><strong>${weapon.specialName}</strong><br>${escapeHtml(summary.progress.level >= 4 ? weapon.specialDescriptionLv4 : weapon.specialDescription)}</p>
+          <p class="special-copy"><strong>${weapon.specialName}</strong><br>${escapeHtml(summary.progress.level >= 4 ? weapon.specialDescriptionLv4 : weapon.specialDescription)}</p>
           <ul class="benefit-list">
             ${Data.LEVEL_BENEFITS.map((benefit, index) => `<li>${summary.progress.level > index ? '✅' : '⬜'} Lv${index + 1}：${benefit}</li>`).join('')}
           </ul>
           <h3><ruby>素材<rt>そざい</rt></ruby>で <ruby>強化<rt>きょうか</rt></ruby></h3>
+          ${success ? `
+            <div class="enhance-success" role="status">
+              <strong>✨ ${escapeHtml(success.weaponName)}が +${success.enhancement} になった！</strong>
+              <span>こうげき力 ${success.beforeAttack} → ${success.afterAttack}</span>
+              <span>つかったもの：🪙 ${success.cost.coins}コイン ／ 💎 強化石 ${success.cost.stones}こ</span>
+              <span>のこり：🪙 ${current.coins}コイン ／ 💎 強化石 ${current.stones}こ</span>
+            </div>` : ''}
           ${cost ? `
             <div class="compare-grid">
               <div class="compare-box"><span>いまの こうげき</span><strong>${summary.attack}</strong></div>
               <div class="arrow">→</div>
               <div class="compare-box after"><span>+${summary.state.enhancement + 1} の こうげき</span><strong>${nextAttack}</strong></div>
             </div>
-            <p class="center"><strong>ひつようなもの：</strong> 🪙 ${cost.coins}コイン ／ 💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${cost.stones}こ</p>
-            <button id="enhance-weapon" class="btn btn-gold start-button ${affordable ? 'enhance-ready' : ''}" ${affordable ? '' : 'disabled'}>
-              ${affordable ? '🔨 きたえる！' : 'コインか強化石が たりないよ'}
-            </button>` : '<div class="unlock-banner">素材強化は最大まで完了しています！</div>'}
+            <p class="center cost-line"><strong>ひつようなもの：</strong> 🪙 ${cost.coins}コイン ／ 💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${cost.stones}こ</p>` : '<div class="unlock-banner">素材強化は最大まで完了しています！</div>'}
         </section>
+      </div>
+      <nav class="upgrade-action-bar" aria-label="武器強化の操作">
+        <button id="upgrade-home" class="btn">🏠 ホームへ</button>
+        <button id="enhance-weapon" class="btn btn-gold ${affordable ? 'enhance-ready' : ''}" ${affordable ? '' : 'disabled'}>
+          ${cost ? (affordable ? (success ? '🔨 もう一度きたえる' : '🔨 きたえる！') : '素材がたりないよ') : '強化MAX'}
+        </button>
+        <button id="upgrade-battle" class="btn btn-primary">⚔️ バトルへ</button>
+      </nav>
       </div>`;
 
-    document.getElementById('upgrade-back').addEventListener('click', () => { Audio.click(); renderHome(); });
+    const goHome = () => { Audio.click(); renderHome(); };
+    document.getElementById('upgrade-back').addEventListener('click', goHome);
+    document.getElementById('upgrade-home').addEventListener('click', goHome);
+    document.getElementById('upgrade-battle').addEventListener('click', () => {
+      Audio.unlock(); Audio.click();
+      current.equippedWeaponId = weapon.id;
+      persist();
+      startBattle(selectedEnemyId);
+    });
     screens.upgrade.querySelectorAll('[data-upgrade-weapon]').forEach((button) => {
       button.addEventListener('click', () => {
         upgradeWeaponId = button.dataset.upgradeWeapon;
@@ -468,16 +499,29 @@
     if (enhanceButton) {
       enhanceButton.addEventListener('click', () => {
         if (!Logic.canEnhance(current, weapon.id)) return;
+        const beforeAttack = Logic.effectiveAttack(weapon, summary.state);
         const currentCost = Logic.enhancementCost(summary.state.enhancement);
         current.coins -= currentCost.coins;
         current.stones -= currentCost.stones;
         summary.state.enhancement += 1;
         persist();
         Audio.enhance();
-        renderUpgrade(`${weapon.name}が +${summary.state.enhancement} になった！こうげき力が ${Logic.effectiveAttack(weapon, summary.state)} に上がったよ。`);
+        renderUpgrade(null, {
+          weaponName: weapon.name,
+          enhancement: summary.state.enhancement,
+          beforeAttack,
+          afterAttack: Logic.effectiveAttack(weapon, summary.state),
+          cost: currentCost
+        });
       });
     }
     showScreen('upgrade');
+    if (success && window.innerWidth < 900) {
+      window.requestAnimationFrame(() => {
+        const banner = screens.upgrade.querySelector('.enhance-success');
+        if (banner) banner.scrollIntoView({ block: 'center', behavior: current.settings.animation ? 'smooth' : 'auto' });
+      });
+    }
   }
 
   function dotsHtml(count, second) {
@@ -505,8 +549,13 @@
           <div class="battle-field" id="battle-field">
             <span class="round-label">ラウンド ${battle.round}</span>
             <div class="battle-enemy" id="battle-enemy">${Art.enemySVG(enemy.id)}</div>
-            <div class="battle-hero" id="battle-hero">${Art.heroSVG(weapon.id, { level, enhancement: state.enhancement, uid: 'battle-hero' })}</div>
-            <div class="combo-badge" id="combo-badge"><span>コンボ</span><strong id="combo-count">0</strong></div>
+            <div class="battle-hero" id="battle-hero">
+              ${Art.heroSVG(weapon.id, { level, enhancement: state.enhancement, uid: 'battle-hero' })}
+              <div id="weapon-effect" class="weapon-effect ${weapon.id === 'thunder_hammer' ? 'thunder-effect' : 'flame-effect'} stage-0" aria-hidden="true">
+                <span class="effect-core"></span><span class="effect-arc arc-a"></span><span class="effect-arc arc-b"></span><span class="effect-arc arc-c"></span>
+              </div>
+            </div>
+            <div class="combo-badge" id="combo-badge"><span>コンボ</span><strong id="combo-count">0</strong><span id="special-ready" class="special-ready" hidden></span></div>
           </div>
         </section>
         <section class="panel question-panel" aria-label="たしざんの問題">
@@ -522,6 +571,37 @@
     renderQuestion();
   }
 
+  function comboEffectStage(combo) {
+    if (combo >= 10) return 3;
+    if (combo >= 5) return 2;
+    if (combo >= 3) return 1;
+    return 0;
+  }
+
+  function weaponGrowthTier() {
+    if (!battle) return 0;
+    const state = weaponState(profile(), battle.weapon.id);
+    const growth = Logic.levelForExp(state.exp) + state.enhancement;
+    if (growth >= 6) return 2;
+    if (growth >= 3) return 1;
+    return 0;
+  }
+
+  function updateWeaponEffect() {
+    const effect = document.getElementById('weapon-effect');
+    const special = document.getElementById('special-ready');
+    if (!effect || !battle) return;
+    const stage = comboEffectStage(battle.combo);
+    effect.className = `weapon-effect ${battle.weapon.id === 'thunder_hammer' ? 'thunder-effect' : 'flame-effect'} stage-${stage} growth-${weaponGrowthTier()}`;
+    if (special) {
+      let label = '';
+      if (battle.weapon.id === 'flame_sword' && battle.combo >= 5) label = '🔥 ほのおボーナス OK！';
+      if (battle.weapon.id === 'thunder_hammer' && battle.combo >= 10) label = '⚡ 1.5ばい OK！';
+      special.textContent = label;
+      special.hidden = !label;
+    }
+  }
+
   function updateComboBadge(pop) {
     const badge = document.getElementById('combo-badge');
     const count = document.getElementById('combo-count');
@@ -531,6 +611,7 @@
     if (battle.combo >= 10) badge.classList.add('aura-3');
     else if (battle.combo >= 5) badge.classList.add('aura-2');
     else if (battle.combo >= 3) badge.classList.add('aura-1');
+    updateWeaponEffect();
     if (pop && profile().settings.animation) {
       void badge.offsetWidth;
       badge.classList.add('combo-pop');
@@ -580,6 +661,34 @@
       particle.style.setProperty('--dy', `${-70 + Math.random() * 55}px`);
       field.appendChild(particle);
       window.setTimeout(() => particle.remove(), 700);
+    }
+  }
+
+  function spawnWeaponParticles(burst) {
+    if (!battle || !profile().settings.animation) return;
+    const field = document.getElementById('battle-field');
+    if (!field) return;
+    const stage = comboEffectStage(battle.combo);
+    const growth = weaponGrowthTier();
+    const count = (burst ? 16 : 7) + stage * 3 + growth * 3;
+    const isThunder = battle.weapon.id === 'thunder_hammer';
+    for (let i = 0; i < count; i += 1) {
+      const particle = document.createElement('span');
+      particle.className = `weapon-particle ${isThunder ? 'thunder-particle' : 'flame-particle'}`;
+      // Particles start around the combo badge / lower field and gather
+      // toward the weapon held on the right side of the hero.
+      const startX = 34 + Math.random() * 34;
+      const startY = 42 + Math.random() * 42;
+      const targetX = 31 + Math.random() * 7;
+      const targetY = 24 + Math.random() * 24;
+      particle.style.left = `${startX}%`;
+      particle.style.top = `${startY}%`;
+      particle.style.setProperty('--dx', `${(targetX - startX) * 3.2}px`);
+      particle.style.setProperty('--dy', `${(targetY - startY) * 2.6}px`);
+      particle.style.setProperty('--particle-size', `${7 + Math.random() * (7 + stage * 2 + growth * 2)}px`);
+      particle.style.animationDelay = `${Math.random() * 0.12}s`;
+      field.appendChild(particle);
+      window.setTimeout(() => particle.remove(), 900);
     }
   }
 
@@ -672,14 +781,19 @@
       button.classList.add('correct');
       updateComboBadge(true);
       spawnSparkles();
+      spawnWeaponParticles(false);
       Audio.correct(battle.combo);
-      const messages = battle.combo >= 10
-        ? 'すごい！ 10コンボ以上！'
-        : battle.combo >= 5
-          ? 'いいね！ 武器が光ってきた！'
-          : battle.combo >= 3
-            ? 'その調子！'
-            : 'せいかい！';
+      const messages = battle.weapon.id === 'flame_sword' && battle.combo === 5
+        ? '🔥 5コンボ！ ほのおボーナスOK！'
+        : battle.weapon.id === 'thunder_hammer' && battle.combo === 10
+          ? '⚡ 10コンボ！ 1.5ばいOK！'
+          : battle.combo >= 10
+            ? 'すごい！ 10コンボ以上！'
+            : battle.combo >= 5
+              ? battle.weapon.id === 'flame_sword' ? '炎が大きくなってきた！' : '電気がバチバチしてきた！'
+              : battle.combo >= 3
+                ? battle.weapon.id === 'flame_sword' ? '火の粉が剣に集まってきた！' : '火花がハンマーに集まってきた！'
+                : 'せいかい！';
       setFeedback(messages, 'good');
       window.setTimeout(() => {
         if (!battle || battle.finished) return;
@@ -736,6 +850,7 @@
     if (hpTextNow) hpTextNow.textContent = String(battle.enemyHp);
     Audio.attack(battle.weapon.id);
     spawnSparkles();
+    spawnWeaponParticles(true);
 
     window.setTimeout(() => {
       const hpFill = document.getElementById('enemy-hp-fill');
@@ -754,7 +869,7 @@
         enemyElement.classList.add('enemy-defeated');
         spawnSparkles();
         Audio.victory();
-        setFeedback('キラキラ消えた！ かった！', 'good');
+        setFeedback('キラキラ消えた！ 勝利！', 'good');
         window.setTimeout(finishVictory, current.settings.animation ? 1050 : 250);
       } else {
         await infoModal(
@@ -857,8 +972,14 @@
     const levelChanged = result.newLevel > result.oldLevel;
     screens.result.innerHTML = `
       <section class="panel result-hero">
-        <h1 class="victory-title" id="result-title">🎉 かった！</h1>
-        <p><strong>${result.enemy.name}</strong>を たおした！</p>
+       <div class="result-layout">
+        <div class="result-left">
+        <div class="victory-banner">
+          <span class="victory-slash" aria-hidden="true"></span>
+          <h1 class="victory-title" id="result-title"><ruby>勝利<rt>しょうり</rt></ruby>！</h1>
+          <p class="victory-english">VICTORY</p>
+        </div>
+        <p class="result-enemy"><strong>${result.enemy.name}</strong>を たおした！</p>
         <div class="hero-art">${Art.heroSVG(result.weapon.id, {
           level: result.newLevel,
           enhancement: state.enhancement,
@@ -866,6 +987,8 @@
         })}</div>
         ${result.newlyUnlocked ? `<div class="unlock-banner">🔓 あたらしい敵「${result.newlyUnlocked.name}」が解放された！</div>` : ''}
         ${levelChanged ? `<div class="level-up-banner">⭐ ${result.weapon.name}が Lv${result.newLevel} に レベルアップ！<br><span class="small">${Data.LEVEL_BENEFITS[result.newLevel - 1]}</span></div>` : ''}
+        </div>
+        <div class="result-right">
         <div class="reward-grid">
           <div class="reward-box"><span>コイン</span><strong>🪙 +${result.coins}</strong></div>
           <div class="reward-box"><span>強化石</span><strong>💎 +${result.stones}</strong></div>
@@ -880,11 +1003,13 @@
         <div class="exp-track"><div id="result-exp-fill" class="exp-fill" style="width:${Math.round(oldProgress.ratio * 100)}%"></div></div>
         <p class="muted">Lv${result.newLevel} ／ EXP ${result.newExp}${newProgress.nextThreshold === null ? ' ／ レベルMAX' : ` ／ つぎまで あと ${newProgress.remaining}`}</p>
         ${result.canEnhance ? '<div class="unlock-banner">🔨 武器を強化できるようになったよ！</div>' : ''}
-        <div class="button-row">
+        <div class="button-row result-actions">
           <button id="result-upgrade" class="btn btn-gold ${result.canEnhance ? 'enhance-ready' : ''}">🔨 武器をきたえる</button>
           <button id="result-retry" class="btn btn-blue">もう一度たたかう</button>
           <button id="result-home" class="btn">ホームへ</button>
         </div>
+        </div>
+       </div>
       </section>`;
     document.getElementById('result-upgrade').addEventListener('click', () => {
       upgradeWeaponId = result.weapon.id;
