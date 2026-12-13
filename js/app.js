@@ -331,6 +331,7 @@
             <div class="button-row" style="margin-top:16px">
               <button id="switch-profile" class="btn btn-ghost">プロフィールを変える</button>
             </div>
+            <p class="muted small" style="margin:12px 0 0;text-align:right">バージョン ${Data.APP_VERSION}</p>
           </div>
         </section>
       </div>`;

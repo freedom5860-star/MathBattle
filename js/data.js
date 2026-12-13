@@ -5,6 +5,8 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  const APP_VERSION = '0.1.2';
+
   const DIFFICULTY_MULTIPLIER = Object.freeze({
     EASY: 1.0,
     NORMAL: 1.3,
@@ -100,6 +102,7 @@
   ]);
 
   return {
+    APP_VERSION,
     DIFFICULTY_MULTIPLIER,
     ENEMIES,
     WEAPONS,
