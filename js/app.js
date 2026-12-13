@@ -19,7 +19,9 @@
     home: document.getElementById('screen-home'),
     upgrade: document.getElementById('screen-upgrade'),
     battle: document.getElementById('screen-battle'),
-    result: document.getElementById('screen-result')
+    result: document.getElementById('screen-result'),
+    adventure: document.getElementById('screen-adventure'),
+    adventureResult: document.getElementById('screen-adventure-result')
   };
 
   function escapeHtml(value) {
@@ -303,7 +305,12 @@
       </div>
 
         <section class="panel home-command">
-          <button id="start-battle" class="btn btn-primary start-button">⚔️ バトル スタート！</button>
+          <div class="home-start-buttons">
+            <button id="start-adventure" class="btn btn-adventure start-button">${current.adventure
+              ? `🌲 ぼうけんの つづき（${Math.min(current.adventure.stepIndex + 1, 5)}／5）`
+              : '🌲 ぼうけん スタート！'}</button>
+            <button id="start-battle" class="btn btn-primary start-button">⚔️ フリーバトル！</button>
+          </div>
           <div class="home-actions" style="margin-top:14px">
             <button id="open-upgrade" class="btn btn-gold ${enhanceReady ? 'enhance-ready' : ''}">🔨 <ruby>武器<rt>ぶき</rt></ruby>を <ruby>強化<rt>きょうか</rt></ruby>${enhanceReady ? '<span class="notice-dot">!</span>' : ''}</button>
             <button id="toggle-records" class="btn">🏆 きろく</button>
@@ -316,6 +323,8 @@
               <div class="record-box"><span>自己ベストスコア</span><strong>${current.records.bestScore}</strong></div>
               <div class="record-box"><span>バトル回数</span><strong>${current.records.totalBattles}</strong></div>
               <div class="record-box"><span>勝った回数</span><strong>${current.records.totalWins}</strong></div>
+              <div class="record-box"><span>もりのぼうけん クリア</span><strong>${current.records.adventureClears || 0}回</strong></div>
+              <div class="record-box"><span>ぼうけん ベスト星</span><strong>${'★'.repeat(current.records.adventureBestStars || 0)}${'☆'.repeat(3 - (current.records.adventureBestStars || 0))}</strong></div>
             </div>
           </div>
           <div id="settings-panel" class="home-popover" hidden>
@@ -355,6 +364,10 @@
       Audio.unlock(); Audio.click();
       startBattle(selectedEnemyId);
     });
+    document.getElementById('start-adventure').addEventListener('click', () => {
+      Audio.unlock(); Audio.click();
+      startOrResumeAdventure();
+    });
     document.getElementById('open-upgrade').addEventListener('click', () => {
       Audio.unlock(); Audio.click();
       upgradeWeaponId = current.equippedWeaponId;
@@ -384,6 +397,468 @@
     document.getElementById('switch-profile').addEventListener('click', renderProfiles);
     showScreen('home');
   }
+
+  function buffDefinition(buffId) {
+    return Data.ADVENTURE_BUFFS.find((buff) => buff.id === buffId) || Data.ADVENTURE_BUFFS[0];
+  }
+
+  function buffDescription(buffId, weapon) {
+    if (buffId === 'special') {
+      return weapon.id === 'flame_sword'
+        ? 'ほのおバーストの追加ダメージ +10（重ね取りOK）'
+        : '10コンボ以上の倍率 +0.2倍（重ね取りOK）';
+    }
+    return buffDefinition(buffId).description;
+  }
+
+  function adventureBuffSummary(adventure) {
+    const buffs = adventure.buffs;
+    const items = [];
+    if (buffs.attack) items.push(`⚔️ こうげき +${buffs.attack * 2}`);
+    if (buffs.startCombo) items.push(`🔥 開始コンボ +${buffs.startCombo * 2}`);
+    if (buffs.shield) items.push(`🛡️ 盾 ${buffs.shield}こ`);
+    if (buffs.special) items.push(`✨ とくしゅ強化 ×${buffs.special}`);
+    if (buffs.nextStartCombo) items.push(`🌙 つぎ開始コンボ +${buffs.nextStartCombo}`);
+    return items.length ? items.join(' ／ ') : 'まだ一時強化はないよ。敵を倒すと選べるよ。';
+  }
+
+  function startOrResumeAdventure() {
+    const current = profile();
+    if (!current) { renderProfiles(); return; }
+    if (!current.adventure) {
+      const weapon = Data.weaponById(current.equippedWeaponId);
+      current.adventure = {
+        areaId: 'forest',
+        weaponId: weapon.id,
+        map: Logic.generateAdventureMap(Math.random),
+        stepIndex: 0,
+        history: [],
+        phase: 'map',
+        pendingBuffChoices: [],
+        lastNodeResult: null,
+        buffs: Logic.emptyAdventureBuffs(),
+        totals: { coins: 0, stones: 0, exp: 0, battles: 0, wins: 0 },
+        misses: 0,
+        correct: 0,
+        maxCombo: 0,
+        reachedTenCombo: false,
+        startExp: weaponState(current, weapon.id).exp,
+        bestComboBefore: current.records.bestCombo
+      };
+    }
+    current.equippedWeaponId = current.adventure.weaponId;
+    persist();
+    renderAdventure();
+  }
+
+  function adventureNodeCard(node, step, slot, adventure) {
+    const isCurrent = step === adventure.stepIndex && adventure.phase === 'map';
+    const isChosen = adventure.history.includes(node.id);
+    const isPast = step < adventure.stepIndex;
+    const stateClass = isCurrent ? 'current' : isChosen ? 'chosen' : isPast ? 'skipped' : 'future';
+    const enemyArt = node.enemyId
+      ? `<span class="adventure-node-art ${node.type}">${Art.enemySVG(node.enemyId)}</span>`
+      : `<span class="adventure-node-icon" aria-hidden="true">${node.icon}</span>`;
+    return `
+      <button class="adventure-node ${node.type} ${stateClass}" data-adventure-node="${step}:${slot}"
+        ${isCurrent ? '' : 'disabled'} aria-label="${escapeHtml(node.label)} ${escapeHtml(node.description)}">
+        ${enemyArt}
+        <strong>${escapeHtml(node.label)}</strong>
+        <span class="adventure-node-desc">${escapeHtml(node.description)}</span>
+        ${isChosen ? '<span class="adventure-node-mark">✓ すすんだ</span>' : ''}
+        ${isCurrent ? '<span class="adventure-node-mark current-mark">ここから選ぼう</span>' : ''}
+      </button>`;
+  }
+
+  function renderAdventure() {
+    const current = profile();
+    if (!current || !current.adventure) { renderHome(); return; }
+    applySettings();
+    const adventure = current.adventure;
+    const weapon = Data.weaponById(adventure.weaponId);
+    const summary = weaponSummary(current, weapon);
+    const stepLabel = adventure.stepIndex >= 4 ? 'ボス戦' : `${adventure.stepIndex + 1}つ目の分かれ道`;
+
+    let phasePanel = '';
+    if (adventure.phase === 'buff') {
+      phasePanel = `
+        <section class="panel adventure-choice-panel" aria-labelledby="buff-choice-title">
+          <h2 class="section-title" id="buff-choice-title">✨ 一時強化を えらぼう！</h2>
+          <p class="muted">このぼうけんの間だけ強くなるよ。同じものを重ねて選ぶと、さらに強くなるよ。</p>
+          <div class="buff-choice-grid">
+            ${adventure.pendingBuffChoices.map((buffId) => {
+              const buff = buffDefinition(buffId);
+              const stacks = adventure.buffs[buffId] || 0;
+              return `
+              <button class="buff-card" data-buff-choice="${buffId}">
+                <span class="buff-icon" aria-hidden="true">${buff.icon}</span>
+                <strong>${buffId === 'special' ? `${weapon.name}強化` : buff.name}</strong>
+                <span>${escapeHtml(buffDescription(buffId, weapon))}</span>
+                ${stacks ? `<span class="buff-stacks">いま ${stacks}こ 持っているよ</span>` : ''}
+              </button>`;
+            }).join('')}
+          </div>
+        </section>`;
+    } else if (adventure.phase === 'node' && adventure.lastNodeResult) {
+      phasePanel = `
+        <section class="panel adventure-choice-panel adventure-node-result" aria-labelledby="node-result-title">
+          <div class="adventure-result-icon" aria-hidden="true">${adventure.lastNodeResult.type === 'treasure' ? '🎁' : '🌙'}</div>
+          <h2 class="section-title" id="node-result-title">${escapeHtml(adventure.lastNodeResult.title)}</h2>
+          <p>${escapeHtml(adventure.lastNodeResult.message)}</p>
+          <button id="adventure-continue" class="btn btn-primary">つぎへ すすむ</button>
+        </section>`;
+    }
+
+    screens.adventure.innerHTML = `
+      <div class="adventure-shell">
+        <div class="adventure-header">
+          <div>
+            <h1 class="adventure-title" id="adventure-title">🌲 もりのぼうけん</h1>
+            <p class="adventure-subtitle">2つの道から選んで、ボスのゴブリンを目指そう。失敗で終わりにはならないよ。</p>
+          </div>
+          <div class="adventure-header-actions">
+            ${resourceBar(current)}
+            <button id="adventure-home" class="btn btn-ghost btn-small">ホームへ</button>
+            <button id="adventure-quit" class="btn btn-ghost btn-small">ぼうけんをやめる</button>
+          </div>
+        </div>
+        <div class="adventure-layout">
+          <section class="panel adventure-hero-panel" aria-label="主人公と一時強化">
+            <div class="hero-art">${Art.heroSVG(weapon.id, {
+              level: summary.progress.level,
+              enhancement: summary.state.enhancement,
+              uid: 'adventure-hero'
+            })}</div>
+            <span class="equipped-label">${escapeHtml(weapon.name)} Lv${summary.progress.level}${summary.state.enhancement ? ' +' + summary.state.enhancement : ''}</span>
+            <p class="stat-line">こうげき力 ${summary.attack + adventure.buffs.attack * 2}${adventure.buffs.attack ? `（一時強化 +${adventure.buffs.attack * 2}）` : ''}</p>
+            <div class="adventure-buff-box">
+              <strong>一時強化</strong>
+              <p>${escapeHtml(adventureBuffSummary(adventure))}</p>
+            </div>
+            <p class="muted small">ここまで：🪙 ${adventure.totals.coins} ／ 💎 ${adventure.totals.stones} ／ EXP +${adventure.totals.exp}<br>
+            ミス ${adventure.misses}回 ／ 最大コンボ ${adventure.maxCombo}</p>
+          </section>
+          <section class="panel adventure-map-panel" aria-label="ぼうけんマップ">
+            <div class="adventure-map-head">
+              <h2 class="section-title">${adventure.phase === 'map' ? stepLabel : 'ぼうけんマップ'}</h2>
+              <span class="badge normal">${Math.min(adventure.stepIndex + 1, 5)}／5</span>
+            </div>
+            <div class="adventure-map" role="group" aria-label="進む道を選ぶ">
+              ${adventure.map.map((row, step) => `
+                <div class="adventure-step ${step === adventure.stepIndex ? 'current-step' : ''}">
+                  <span class="adventure-step-label">${step >= 4 ? 'ボス' : `${step + 1}`}</span>
+                  ${row.map((node, slot) => adventureNodeCard(node, step, slot, adventure)).join('')}
+                </div>
+                ${step < 4 ? '<span class="adventure-arrow" aria-hidden="true">➜</span>' : ''}`).join('')}
+            </div>
+            <p class="muted small center">つよい敵はごほうびが多め。たからばこと休憩も、立派な作戦だよ。</p>
+          </section>
+        </div>
+        ${phasePanel}
+      </div>`;
+
+    document.getElementById('adventure-home').addEventListener('click', () => {
+      Audio.click();
+      persist();
+      renderHome();
+    });
+    document.getElementById('adventure-quit').addEventListener('click', async () => {
+      const ok = await confirmModal(
+        'ぼうけんをやめますか？',
+        'ここまでにもらったコイン・強化石・経験値は残ります。一時強化だけリセットされます。',
+        'やめる'
+      );
+      if (!ok) return;
+      current.adventure = null;
+      persist();
+      Audio.click();
+      renderHome();
+      showToast('ぼうけんを終了しました。ごほうびは残っています。');
+    });
+    screens.adventure.querySelectorAll('[data-adventure-node]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const [step, slot] = button.dataset.adventureNode.split(':').map(Number);
+        chooseAdventureNode(step, slot);
+      });
+    });
+    screens.adventure.querySelectorAll('[data-buff-choice]').forEach((button) => {
+      button.addEventListener('click', () => chooseAdventureBuff(button.dataset.buffChoice));
+    });
+    const continueButton = document.getElementById('adventure-continue');
+    if (continueButton) {
+      continueButton.addEventListener('click', () => {
+        adventure.phase = 'map';
+        adventure.lastNodeResult = null;
+        persist();
+        Audio.click();
+        renderAdventure();
+      });
+    }
+    showScreen('adventure');
+  }
+
+  function grantAdventureRewards(current, adventure, rewards) {
+    const coins = rewards.coins || 0;
+    const stones = rewards.stones || 0;
+    const exp = rewards.exp || 0;
+    current.coins += coins;
+    current.stones += stones;
+    if (exp) weaponState(current, adventure.weaponId).exp += exp;
+    adventure.totals.coins += coins;
+    adventure.totals.stones += stones;
+    adventure.totals.exp += exp;
+  }
+
+  function chooseAdventureNode(step, slot) {
+    const current = profile();
+    const adventure = current && current.adventure;
+    if (!adventure || adventure.phase !== 'map' || step !== adventure.stepIndex) return;
+    const node = adventure.map[step] && adventure.map[step][slot];
+    if (!node) return;
+    Audio.unlock(); Audio.click();
+
+    if (node.type === 'treasure' || node.type === 'rest') {
+      adventure.history.push(node.id);
+      adventure.stepIndex = Math.min(4, adventure.stepIndex + 1);
+      if (node.type === 'treasure') {
+        grantAdventureRewards(current, adventure, { coins: node.coins, stones: node.stones });
+        adventure.lastNodeResult = {
+          type: 'treasure',
+          title: 'たからばこを 開けた！',
+          message: `コイン${node.coins}こと強化石${node.stones}こを手に入れたよ。`
+        };
+        Audio.enhance();
+      } else {
+        adventure.buffs.shield += 1;
+        adventure.buffs.nextStartCombo += 2;
+        adventure.lastNodeResult = {
+          type: 'rest',
+          title: '木陰で ひとやすみ',
+          message: '盾を1こもらい、つぎの戦いは開始コンボ+2で始まるよ。'
+        };
+        Audio.levelUp();
+      }
+      adventure.phase = 'node';
+      persist();
+      renderAdventure();
+      return;
+    }
+
+    startAdventureBattle(node);
+  }
+
+  function chooseAdventureBuff(buffId) {
+    const current = profile();
+    const adventure = current && current.adventure;
+    if (!adventure || adventure.phase !== 'buff' || !adventure.pendingBuffChoices.includes(buffId)) return;
+    Audio.unlock();
+    if (buffId === 'treasure') {
+      adventure.buffs.treasure += 1;
+      grantAdventureRewards(current, adventure, { coins: 25, stones: 1 });
+      showToast('コイン25こと強化石1こを手に入れたよ！');
+    } else {
+      adventure.buffs[buffId] = (adventure.buffs[buffId] || 0) + 1;
+      showToast(`${buffDefinition(buffId).name}を手に入れたよ！`);
+    }
+    adventure.pendingBuffChoices = [];
+    adventure.phase = 'map';
+    persist();
+    Audio.enhance();
+    renderAdventure();
+  }
+
+  function adventureEnemyForNode(node) {
+    const base = Data.enemyById(node.enemyId);
+    return Object.assign({}, base, {
+      name: node.enemyName,
+      maxHp: node.maxHp,
+      coins: node.coins,
+      stonesMin: node.stones,
+      stonesMax: node.stones
+    });
+  }
+
+  function startAdventureBattle(node) {
+    const current = profile();
+    const adventure = current.adventure;
+    const enemy = adventureEnemyForNode(node);
+    current.equippedWeaponId = adventure.weaponId;
+    current.records.totalBattles += 1;
+    adventure.totals.battles += 1;
+    const restBonus = adventure.buffs.nextStartCombo || 0;
+    adventure.buffs.nextStartCombo = 0;
+    persist();
+    battle = {
+      mode: 'adventure',
+      node,
+      enemy,
+      weapon: Data.weaponById(adventure.weaponId),
+      enemyHp: enemy.maxHp,
+      round: 1,
+      combo: adventure.buffs.startCombo * 2 + restBonus,
+      roundStartCombo: adventure.buffs.startCombo * 2,
+      restBonus,
+      maxCombo: 0,
+      correct: 0,
+      misses: 0,
+      totalDamage: 0,
+      reachedTenCombo: false,
+      bestComboBefore: current.records.bestCombo,
+      question: null,
+      previousQuestion: null,
+      locked: false,
+      timerId: null,
+      roundStartedAt: 0,
+      pausedAt: null,
+      pausedTotal: 0,
+      finished: false
+    };
+    battle.question = Logic.generateQuestion(enemy.difficulty, Math.random, null);
+    renderBattle();
+    startRoundTimer();
+    if (battle.combo > 0) setFeedback(`開始コンボ ${battle.combo}！ こたえを えらぼう！`, 'good');
+  }
+
+  function finishAdventureVictory() {
+    const current = profile();
+    const adventure = current.adventure;
+    const node = battle.node;
+    const weapon = battle.weapon;
+    const state = weaponState(current, weapon.id);
+    const isBoss = node.type === 'boss';
+
+    adventure.misses += battle.misses;
+    adventure.correct += battle.correct;
+    adventure.maxCombo = Math.max(adventure.maxCombo, battle.maxCombo);
+    adventure.reachedTenCombo = adventure.reachedTenCombo || battle.reachedTenCombo;
+    adventure.totals.wins += 1;
+    adventure.history.push(node.id);
+    adventure.stepIndex = Math.min(4, adventure.stepIndex + 1);
+
+    const score = Logic.scoreForBattle({ correct: battle.correct, maxCombo: battle.maxCombo, victory: true });
+    current.records.totalWins += 1;
+    current.records.bestCombo = Math.max(current.records.bestCombo, battle.maxCombo);
+    current.records.bestScore = Math.max(current.records.bestScore, score);
+    current.records.stageBest[battle.enemy.id] = Math.max(current.records.stageBest[battle.enemy.id] || 0, score);
+    if (battle.enemy.unlocks) current.unlocked[battle.enemy.unlocks] = true;
+
+    grantAdventureRewards(current, adventure, { coins: node.coins, stones: node.stones, exp: node.exp });
+
+    if (!isBoss) {
+      adventure.pendingBuffChoices = Logic.adventureBuffChoices(Math.random);
+      adventure.phase = 'buff';
+      battle = null;
+      persist();
+      renderAdventure();
+      return;
+    }
+
+    // Boss clear: bonus EXP is granted once, then the adventure ends and all
+    // temporary buffs reset with it. Permanent rewards were granted per node.
+    const bonusExp = Data.ADVENTURE.clearExp
+      + (adventure.reachedTenCombo ? Data.ADVENTURE.tenComboExp : 0)
+      + (adventure.maxCombo > adventure.bestComboBefore ? Data.ADVENTURE.newBestExp : 0);
+    grantAdventureRewards(current, adventure, { exp: bonusExp });
+    const stars = Logic.adventureStars(adventure.misses);
+    current.records.adventureClears = (current.records.adventureClears || 0) + 1;
+    current.records.adventureBestStars = Math.max(current.records.adventureBestStars || 0, stars);
+    const result = {
+      weapon,
+      stars,
+      misses: adventure.misses,
+      correct: adventure.correct,
+      maxCombo: adventure.maxCombo,
+      totals: Object.assign({}, adventure.totals),
+      buffs: Object.assign({}, adventure.buffs),
+      oldExp: adventure.startExp,
+      newExp: state.exp,
+      oldLevel: Logic.levelForExp(adventure.startExp),
+      newLevel: Logic.levelForExp(state.exp),
+      bonusExp,
+      reachedTenCombo: adventure.reachedTenCombo,
+      newBestCombo: adventure.maxCombo > adventure.bestComboBefore,
+      canEnhance: Logic.canEnhance(current, weapon.id)
+    };
+    current.adventure = null;
+    battle = null;
+    persist();
+    renderAdventureResult(result);
+    if (result.newLevel > result.oldLevel) window.setTimeout(() => Audio.levelUp(), 450);
+  }
+
+  function renderAdventureResult(result) {
+    const current = profile();
+    const state = weaponState(current, result.weapon.id);
+    const oldProgress = Logic.expProgress(result.oldExp);
+    const newProgress = Logic.expProgress(result.newExp);
+    const levelChanged = result.newLevel > result.oldLevel;
+    screens.adventureResult.innerHTML = `
+      <section class="panel result-hero adventure-result-hero">
+       <div class="result-layout">
+        <div class="result-left">
+          <div class="victory-banner">
+            <span class="victory-slash" aria-hidden="true"></span>
+            <h1 class="victory-title" id="adventure-result-title"><ruby>勝利<rt>しょうり</rt></ruby>！</h1>
+            <p class="victory-english">ADVENTURE CLEAR</p>
+          </div>
+          <p class="result-enemy">🌲 <strong>もりのぼうけん</strong> クリア！</p>
+          <div class="adventure-stars" aria-label="星${result.stars}つ">${'★'.repeat(result.stars)}${'☆'.repeat(3 - result.stars)}</div>
+          <p class="muted small">ミス ${result.misses}回（星3はミス1回まで、星2はミス4回まで）</p>
+          <div class="hero-art">${Art.heroSVG(result.weapon.id, {
+            level: result.newLevel,
+            enhancement: state.enhancement,
+            uid: 'adventure-result-hero'
+          })}</div>
+          ${levelChanged ? `<div class="level-up-banner">⭐ ${result.weapon.name}が Lv${result.newLevel} に レベルアップ！<br><span class="small">${Data.LEVEL_BENEFITS[result.newLevel - 1]}</span></div>` : ''}
+        </div>
+        <div class="result-right">
+          <div class="reward-grid">
+            <div class="reward-box"><span>コイン合計</span><strong>🪙 +${result.totals.coins}</strong></div>
+            <div class="reward-box"><span>強化石合計</span><strong>💎 +${result.totals.stones}</strong></div>
+            <div class="reward-box"><span>倒した敵</span><strong>${result.totals.wins}体</strong></div>
+          </div>
+          <p>最大コンボ <strong>${result.maxCombo}</strong> ／ 正解 <strong>${result.correct}</strong>問 ／ ミス <strong>${result.misses}</strong>回</p>
+          <h2>${result.weapon.name}の経験値</h2>
+          <div class="exp-breakdown">
+            <div>ぼうけんの戦いとクリア： +${result.totals.exp} EXP</div>
+            ${result.reachedTenCombo ? `<div>10コンボ達成ボーナス込み</div>` : ''}
+            ${result.newBestCombo ? `<div>自己ベスト更新ボーナス込み</div>` : ''}
+            <div><strong>合計： +${result.totals.exp} EXP</strong></div>
+          </div>
+          <div class="exp-track"><div id="adventure-result-exp-fill" class="exp-fill" style="width:${Math.round(oldProgress.ratio * 100)}%"></div></div>
+          <p class="muted">Lv${result.newLevel} ／ EXP ${result.newExp}${newProgress.nextThreshold === null ? ' ／ レベルMAX' : ` ／ つぎまで あと ${newProgress.remaining}`}</p>
+          <p class="muted small">一時強化はリセットされました。もう一度ぼうけんすると、新しい道と星評価に挑戦できます。</p>
+          ${result.canEnhance ? '<div class="unlock-banner">🔨 武器を強化できるようになったよ！</div>' : ''}
+          <div class="button-row result-actions">
+            <button id="adventure-result-again" class="btn btn-adventure">🌲 もう一度ぼうけん</button>
+            <button id="adventure-result-upgrade" class="btn btn-gold ${result.canEnhance ? 'enhance-ready' : ''}">🔨 武器をきたえる</button>
+            <button id="adventure-result-home" class="btn">ホームへ</button>
+          </div>
+        </div>
+       </div>
+      </section>`;
+    document.getElementById('adventure-result-again').addEventListener('click', () => {
+      Audio.unlock(); Audio.click();
+      startOrResumeAdventure();
+    });
+    document.getElementById('adventure-result-upgrade').addEventListener('click', () => {
+      upgradeWeaponId = result.weapon.id;
+      Audio.click();
+      renderUpgrade();
+    });
+    document.getElementById('adventure-result-home').addEventListener('click', () => {
+      Audio.click();
+      renderHome();
+    });
+    showScreen('adventureResult');
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        const fill = document.getElementById('adventure-result-exp-fill');
+        if (fill) fill.style.width = `${Math.round(newProgress.ratio * 100)}%`;
+      }, 180);
+    });
+  }
+
 
   function renderUpgrade(message, success) {
     const current = profile();
@@ -545,11 +1020,12 @@
               <div class="hp-track"><div id="enemy-hp-fill" class="hp-fill" style="width:${hpRatio}%"></div></div>
               <div class="hp-text">HP <span id="enemy-hp-text">${battle.enemyHp}</span> / ${enemy.maxHp}</div>
             </div>
-            <button id="quit-battle" class="btn btn-ghost btn-small">ホームへ</button>
+            <button id="quit-battle" class="btn btn-ghost btn-small">${battle.mode === 'adventure' ? 'マップへ' : 'ホームへ'}</button>
           </div>
           <div class="battle-field" id="battle-field">
             <span class="round-label">ラウンド ${battle.round}</span>
-            <div class="battle-enemy" id="battle-enemy">${Art.enemySVG(enemy.id)}</div>
+            ${battle.mode === 'adventure' ? `<span class="adventure-battle-chip">${battle.node.icon} ${escapeHtml(battle.node.label)}${profile().adventure && profile().adventure.buffs.shield ? ` ／ 🛡️ ${profile().adventure.buffs.shield}` : ''}</span>` : ''}
+            <div class="battle-enemy ${battle.mode === 'adventure' ? 'adventure-enemy-' + battle.node.type : ''}" id="battle-enemy">${Art.enemySVG(enemy.id)}</div>
             <div class="battle-hero" id="battle-hero">
               ${Art.heroSVG(weapon.id, { level, enhancement: state.enhancement, uid: 'battle-hero' })}
               <div id="weapon-effect" class="weapon-effect ${weapon.id === 'thunder_hammer' ? 'thunder-effect' : 'flame-effect'} stage-0" aria-hidden="true">
@@ -703,11 +1179,15 @@
     current.records.totalBattles += 1;
     persist();
     battle = {
+      mode: 'free',
+      node: null,
       enemy,
       weapon: Data.weaponById(current.equippedWeaponId),
       enemyHp: enemy.maxHp,
       round: 1,
       combo: 0,
+      roundStartCombo: 0,
+      restBonus: 0,
       maxCombo: 0,
       correct: 0,
       misses: 0,
@@ -810,6 +1290,22 @@
       button.classList.add('wrong');
       const correctButton = buttons.find((item) => Number(item.dataset.choice) === question.answer);
       if (correctButton) correctButton.classList.add('correct');
+      const adventure = battle.mode === 'adventure' ? profile().adventure : null;
+      if (adventure && adventure.buffs.shield > 0) {
+        adventure.buffs.shield -= 1;
+        persist();
+        Audio.miss();
+        setFeedback(`おしい！ こたえは ${question.answer} だよ。🛡️ 盾が守ってくれた！ コンボはそのまま続けよう。`, 'gentle');
+        const chip = document.querySelector('.adventure-battle-chip');
+        if (chip) chip.textContent = `${battle.node.icon} ${battle.node.label}${adventure.buffs.shield ? ` ／ 🛡️ ${adventure.buffs.shield}` : ''}`;
+        pauseTimer();
+        window.setTimeout(() => {
+          if (!battle || battle.finished) return;
+          nextQuestion();
+          resumeTimer();
+        }, 1400);
+        return;
+      }
       Audio.miss();
       setFeedback(`おしい！ こたえは ${question.answer} だよ。`, 'gentle');
       const attackCombo = Logic.attackComboForMiss(battle.combo);
@@ -827,7 +1323,8 @@
       weapon: battle.weapon,
       weaponState: state,
       combo: attackCombo,
-      difficulty: battle.enemy.difficulty
+      difficulty: battle.enemy.difficulty,
+      buffs: battle.mode === 'adventure' && current.adventure ? current.adventure.buffs : null
     });
     battle.totalDamage += damage;
     battle.enemyHp = Math.max(0, battle.enemyHp - damage);
@@ -880,8 +1377,9 @@
         );
         if (!battle || battle.finished) return;
         battle.round += 1;
-        battle.combo = 0;
+        battle.combo = battle.roundStartCombo || 0;
         updateComboBadge(false);
+        if (battle.combo > 0) setFeedback(`開始コンボ ${battle.combo}！ こたえを えらぼう！`, 'good');
         const roundLabel = document.querySelector('.round-label');
         if (roundLabel) roundLabel.textContent = `ラウンド ${battle.round}`;
         nextQuestion();
@@ -893,21 +1391,33 @@
   async function quitBattle() {
     if (!battle) return;
     pauseTimer();
+    const isAdventure = battle.mode === 'adventure';
     const ok = await confirmModal(
-      'ホームへ戻りますか？',
-      'このバトルの報酬はまだもらえません。武器やコインはそのまま残ります。',
-      'ホームへ戻る'
+      isAdventure ? 'マップへ戻りますか？' : 'ホームへ戻りますか？',
+      isAdventure
+        ? 'この敵との戦いは最初からやり直しになります。ここまでにもらったごほうびと一時強化は残ります。'
+        : 'このバトルの報酬はまだもらえません。武器やコインはそのまま残ります。',
+      isAdventure ? 'マップへ戻る' : 'ホームへ戻る'
     );
     if (!ok) {
       resumeTimer();
       return;
     }
     stopRoundTimer();
+    if (isAdventure && battle.restBonus && profile().adventure) {
+      profile().adventure.buffs.nextStartCombo += battle.restBonus;
+      persist();
+    }
     battle = null;
-    renderHome();
+    if (isAdventure) renderAdventure();
+    else renderHome();
   }
 
   function finishVictory() {
+    if (battle && battle.mode === 'adventure') {
+      finishAdventureVictory();
+      return;
+    }
     const current = profile();
     const enemy = battle.enemy;
     const weapon = battle.weapon;

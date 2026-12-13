@@ -141,14 +141,16 @@
     const combo = Math.max(1, Math.floor(options.combo || 1));
     const difficulty = options.difficulty || 'EASY';
     const level = levelForExp(weaponState.exp || 0);
-    const attack = effectiveAttack(weapon, weaponState);
+    const buffs = options.buffs || {};
+    const attack = effectiveAttack(weapon, weaponState) + Math.max(0, Math.floor(buffs.attack || 0)) * 2;
+    const specialStacks = Math.max(0, Math.floor(buffs.special || 0));
     let damage;
 
     if (weapon.id === 'flame_sword') {
-      const burst = level >= 4 ? 15 : 10;
+      const burst = (level >= 4 ? 15 : 10) + specialStacks * 10;
       damage = combo * attack + Math.floor(combo / 5) * burst;
     } else if (weapon.id === 'thunder_hammer') {
-      const multiplier = combo >= 10 ? (level >= 4 ? 1.7 : 1.5) : 1;
+      const multiplier = combo >= 10 ? (level >= 4 ? 1.7 : 1.5) + specialStacks * 0.2 : 1;
       damage = Math.ceil(combo * attack * multiplier);
     } else {
       damage = combo * attack;
@@ -197,6 +199,47 @@
     return enemy.stonesMin + Math.floor(random() * (enemy.stonesMax - enemy.stonesMin + 1));
   }
 
+  function adventureNode(type, step, slot) {
+    const base = Data.ADVENTURE.nodes[type];
+    return Object.assign({}, base, { id: `step-${step}-${slot}-${type}` });
+  }
+
+  // Four branching steps (two choices each) plus the boss: five steps total.
+  // Curated pairs keep every route playable: at least two battles are always
+  // available before the boss, and strong enemies are optional risk/reward.
+  function generateAdventureMap(rng) {
+    const random = typeof rng === 'function' ? rng : Math.random;
+    const pairPools = [
+      [['enemy', 'treasure'], ['enemy', 'enemy'], ['enemy', 'rest']],
+      [['enemy', 'strong'], ['strong', 'rest'], ['enemy', 'treasure']],
+      [['strong', 'treasure'], ['enemy', 'rest'], ['enemy', 'strong']],
+      [['rest', 'strong'], ['enemy', 'treasure'], ['rest', 'enemy']]
+    ];
+    const map = pairPools.map((pool, step) => {
+      const pair = pool[Math.floor(random() * pool.length)];
+      const ordered = random() < 0.5 ? pair : [pair[1], pair[0]];
+      return ordered.map((type, slot) => adventureNode(type, step, slot));
+    });
+    map.push([adventureNode('boss', 4, 0)]);
+    return map;
+  }
+
+  function adventureBuffChoices(rng) {
+    const random = typeof rng === 'function' ? rng : Math.random;
+    return shuffle(Data.ADVENTURE_BUFFS.map((buff) => buff.id), random).slice(0, 3);
+  }
+
+  function adventureStars(misses) {
+    const count = Math.max(0, Math.floor(misses || 0));
+    if (count <= 1) return 3;
+    if (count <= 4) return 2;
+    return 1;
+  }
+
+  function emptyAdventureBuffs() {
+    return { attack: 0, startCombo: 0, shield: 0, special: 0, treasure: 0, nextStartCombo: 0 };
+  }
+
   return {
     clamp,
     generateQuestion,
@@ -211,6 +254,10 @@
     enhancementCost,
     canEnhance,
     scoreForBattle,
-    stoneReward
+    stoneReward,
+    generateAdventureMap,
+    adventureBuffChoices,
+    adventureStars,
+    emptyAdventureBuffs
   };
 });

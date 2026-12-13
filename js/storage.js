@@ -9,7 +9,7 @@
   'use strict';
 
   const STORAGE_KEY = 'comboForgeSaveV1';
-  const SAVE_VERSION = 1;
+  const SAVE_VERSION = 2;
   const MAX_PROFILES = 4;
 
   function safeNumber(value, fallback, min, max) {
@@ -34,6 +34,85 @@
     };
   }
 
+  const ADVENTURE_NODE_TYPES = ['enemy', 'strong', 'treasure', 'rest', 'boss'];
+  const ADVENTURE_BUFF_IDS = ['attack', 'startCombo', 'shield', 'special', 'treasure'];
+
+  function sanitizeAdventureNode(value, step, slot) {
+    const source = value && typeof value === 'object' ? value : {};
+    const type = ADVENTURE_NODE_TYPES.includes(source.type) ? source.type : (step >= 4 ? 'boss' : 'enemy');
+    const base = Data.ADVENTURE.nodes[type];
+    // Rebuild from current constants so old or tampered saves cannot invent
+    // enemy stats; only the node type and identity survive sanitizing.
+    return Object.assign({}, base, {
+      id: typeof source.id === 'string' && source.id ? source.id.slice(0, 60) : `step-${step}-${slot}-${type}`
+    });
+  }
+
+  function sanitizeAdventure(value) {
+    if (!value || typeof value !== 'object') return null;
+    if (value.areaId !== 'forest') return null;
+    const rawMap = Array.isArray(value.map) ? value.map : [];
+    const map = [];
+    for (let step = 0; step < 4; step += 1) {
+      const row = Array.isArray(rawMap[step]) ? rawMap[step] : [];
+      map.push([0, 1].map((slot) => sanitizeAdventureNode(row[slot], step, slot)));
+    }
+    const bossRow = Array.isArray(rawMap[4]) ? rawMap[4] : [];
+    map.push([sanitizeAdventureNode(bossRow[0] && bossRow[0].type === 'boss' ? bossRow[0] : { type: 'boss' }, 4, 0)]);
+
+    const buffsSource = value.buffs && typeof value.buffs === 'object' ? value.buffs : {};
+    const totalsSource = value.totals && typeof value.totals === 'object' ? value.totals : {};
+    const history = Array.isArray(value.history)
+      ? value.history.filter((id) => typeof id === 'string').map((id) => id.slice(0, 60)).slice(0, 5)
+      : [];
+    const stepIndex = safeNumber(value.stepIndex, history.length, 0, 4);
+    const phase = ['map', 'buff', 'node'].includes(value.phase) ? value.phase : 'map';
+    let pendingBuffChoices = Array.isArray(value.pendingBuffChoices)
+      ? value.pendingBuffChoices.filter((id) => ADVENTURE_BUFF_IDS.includes(id)).slice(0, 3)
+      : [];
+    if (phase === 'buff' && pendingBuffChoices.length < 3) {
+      // A corrupt pending choice must not soft-lock the adventure.
+      pendingBuffChoices = ADVENTURE_BUFF_IDS.filter((id) => !pendingBuffChoices.includes(id))
+        .slice(0, 3 - pendingBuffChoices.length).concat(pendingBuffChoices);
+    }
+    const last = value.lastNodeResult && typeof value.lastNodeResult === 'object' ? value.lastNodeResult : null;
+    return {
+      areaId: 'forest',
+      weaponId: Data.WEAPONS.some((weapon) => weapon.id === value.weaponId) ? value.weaponId : 'flame_sword',
+      map,
+      stepIndex,
+      history,
+      phase,
+      pendingBuffChoices,
+      lastNodeResult: last ? {
+        type: ADVENTURE_NODE_TYPES.includes(last.type) ? last.type : 'treasure',
+        title: String(last.title || '').slice(0, 60),
+        message: String(last.message || '').slice(0, 160)
+      } : null,
+      buffs: {
+        attack: safeNumber(buffsSource.attack, 0, 0, 99),
+        startCombo: safeNumber(buffsSource.startCombo, 0, 0, 99),
+        shield: safeNumber(buffsSource.shield, 0, 0, 99),
+        special: safeNumber(buffsSource.special, 0, 0, 99),
+        treasure: safeNumber(buffsSource.treasure, 0, 0, 99),
+        nextStartCombo: safeNumber(buffsSource.nextStartCombo, 0, 0, 99)
+      },
+      totals: {
+        coins: safeNumber(totalsSource.coins, 0, 0, 999999),
+        stones: safeNumber(totalsSource.stones, 0, 0, 999999),
+        exp: safeNumber(totalsSource.exp, 0, 0, 999999),
+        battles: safeNumber(totalsSource.battles, 0, 0, 999),
+        wins: safeNumber(totalsSource.wins, 0, 0, 999)
+      },
+      misses: safeNumber(value.misses, 0, 0, 999999),
+      correct: safeNumber(value.correct, 0, 0, 999999),
+      maxCombo: safeNumber(value.maxCombo, 0, 0, 999999),
+      reachedTenCombo: value.reachedTenCombo === true,
+      startExp: safeNumber(value.startExp, 0, 0, 999999),
+      bestComboBefore: safeNumber(value.bestComboBefore, 0, 0, 999999)
+    };
+  }
+
   function createProfile(name, colorId) {
     const color = Data.PROFILE_COLORS.some((item) => item.id === colorId) ? colorId : 'blue';
     return {
@@ -53,8 +132,11 @@
         bestScore: 0,
         totalBattles: 0,
         totalWins: 0,
-        stageBest: { slime: 0, goblin: 0, golem: 0 }
+        stageBest: { slime: 0, goblin: 0, golem: 0 },
+        adventureClears: 0,
+        adventureBestStars: 0
       },
+      adventure: null,
       settings: { sound: true, animation: true }
     };
   }
@@ -95,8 +177,11 @@
           slime: safeNumber(stageBest.slime, 0, 0, 999999999),
           goblin: safeNumber(stageBest.goblin, 0, 0, 999999999),
           golem: safeNumber(stageBest.golem, 0, 0, 999999999)
-        }
+        },
+        adventureClears: safeNumber(records.adventureClears, 0, 0, 999999),
+        adventureBestStars: safeNumber(records.adventureBestStars, 0, 0, 3)
       },
+      adventure: sanitizeAdventure(value.adventure),
       settings: {
         sound: settings.sound !== false,
         animation: settings.animation !== false
@@ -159,6 +244,7 @@
     MAX_PROFILES,
     createProfile,
     sanitizeProfile,
+    sanitizeAdventure,
     defaultSave,
     sanitizeSave,
     parseSave,
