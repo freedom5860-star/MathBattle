@@ -336,7 +336,7 @@
       const isCurrent = current.adventure && current.adventure.areaId === item.id;
       const disabled = !unlocked || (current.adventure && !isCurrent);
       const note = !unlocked
-        ? `🔒 ${item.unlockText}`
+        ? `🔒 ${item.id === 'cave' ? 'もりクリアで開放' : 'どうくつクリアで開放'}`
         : isCurrent
           ? 'ぼうけんの とちゅうだよ'
           : record.clears
@@ -373,12 +373,12 @@
       </div>
       <div class="home-main">
         <section class="panel adventure-main-panel area-theme-${area.theme}" aria-labelledby="adventure-main-title">
+          <div class="area-selector" role="group" aria-label="ぼうけんエリアをえらぶ">${areaButtons}
+          </div>
           <div class="adventure-main-hero">
             <div class="hero-art home-hero-plain">${Art.heroPlain()}</div>
           </div>
           <div class="adventure-main-copy">
-            <div class="area-selector" role="group" aria-label="ぼうけんエリアをえらぶ">${areaButtons}
-            </div>
             <h2 class="adventure-main-title" id="adventure-main-title">${area.icon} ${area.name}</h2>
             <p class="adventure-operation-badge">${area.operationLabel}の ぼうけん</p>
             <p class="adventure-main-desc">${escapeHtml(area.description).replace(/\n/g, '<br>')}</p>
@@ -390,6 +390,7 @@
             <p class="home-route-note">みちをえらんで ボスをめざそう</p>
           </div>
           <div id="records-panel" class="home-popover" hidden>
+            <button class="popover-close" data-close-popover="records-panel" aria-label="きろくをとじる">×</button>
             <h3>きろく</h3>
             <div class="records-grid">
               <div class="record-box"><span>じこベストコンボ</span><strong>${current.records.bestCombo}</strong></div>
@@ -403,6 +404,7 @@
             </div>
           </div>
           <div id="settings-panel" class="home-popover" hidden>
+            <button class="popover-close" data-close-popover="settings-panel" aria-label="せっていをとじる">×</button>
             <h3>せってい</h3>
             <div class="settings-row">
               <span><strong>おと</strong><br><span class="muted small">せいかいや こうげきの おと</span></span>
@@ -528,7 +530,19 @@
       persist(); applySettings();
     });
     document.getElementById('switch-profile').addEventListener('click', renderProfiles);
+    screens.home.querySelectorAll('[data-close-popover]').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.getElementById(button.dataset.closePopover).hidden = true;
+      });
+    });
     showScreen('home');
+    const weaponStrip = screens.home.querySelector('.free-weapon-strip');
+    const selectedChip = weaponStrip && weaponStrip.querySelector('.free-weapon-chip.selected');
+    if (weaponStrip && selectedChip) {
+      requestAnimationFrame(() => {
+        weaponStrip.scrollLeft = Math.max(0, selectedChip.offsetLeft - (weaponStrip.clientWidth - selectedChip.clientWidth) / 2);
+      });
+    }
   }
 
   function itemDefinition(itemId) {
@@ -795,8 +809,8 @@
           </div>
           <div class="adventure-header-actions">
             ${resourceBar(current)}
-            <button id="adventure-home" class="btn btn-header-action btn-small">🏠 いったんホームへ<span class="btn-sub">つづきから さいかいできる</span></button>
-            <button id="adventure-quit" class="btn btn-header-quit btn-small">🚪 ぼうけんをおわる<span class="btn-sub">もらったごほうびは のこる</span></button>
+            <button id="adventure-home" class="btn btn-header-action btn-small">🏠 ホームへ<span class="btn-sub">つづきから さいかい</span></button>
+            <button id="adventure-quit" class="btn btn-header-quit btn-small">🚪 おわる<span class="btn-sub">ごほうびは のこる</span></button>
           </div>
         </div>`;
   }

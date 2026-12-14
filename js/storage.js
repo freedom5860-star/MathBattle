@@ -96,7 +96,7 @@
     const mobileY = [9, 28, 47, 66, 89];
     map.forEach((layerNodes, layer) => {
       const count = layerNodes.length;
-      const spread = count === 1 ? [50] : count === 2 ? [27, 73] : [16, 50, 84];
+      const spread = count === 1 ? [50] : count === 2 ? [27, 73] : [20, 50, 80];
       layerNodes.forEach((node, slot) => {
         node.layer = layer;
         node.slot = slot;
@@ -416,9 +416,13 @@
       ? value.equippedWeaponId
       : 'flame_sword';
 
-    const rawAreas = records.areas && typeof records.areas === 'object' ? records.areas : {};
-    const legacyClears = safeNumber(records.adventureClears, 0, 0, 999999);
-    const legacyBest = safeNumber(records.adventureBestStars, 0, 0, 3);
+    const hasAreaRecords = Boolean(records.areas && typeof records.areas === 'object');
+    const rawAreas = hasAreaRecords ? records.areas : {};
+    // Legacy totals only seed the forest record when per-area records do
+    // not exist yet. Reapplying them on every load made the forest count
+    // absorb the all-area total and grow on each save.
+    const legacyClears = hasAreaRecords ? 0 : safeNumber(records.adventureClears, 0, 0, 999999);
+    const legacyBest = hasAreaRecords ? 0 : safeNumber(records.adventureBestStars, 0, 0, 3);
     const areaRecords = {};
     Data.AREAS.forEach((area) => {
       const entry = rawAreas[area.id] && typeof rawAreas[area.id] === 'object' ? rawAreas[area.id] : {};
@@ -467,7 +471,7 @@
           goblin: safeNumber(stageBest.goblin, 0, 0, 999999999),
           golem: safeNumber(stageBest.golem, 0, 0, 999999999)
         },
-        adventureClears: Math.max(legacyClears, totalClears),
+        adventureClears: totalClears,
         adventureBestStars: totalBest,
         areas: areaRecords
       },

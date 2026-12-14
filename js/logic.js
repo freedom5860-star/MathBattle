@@ -377,7 +377,7 @@
   function nodePosition(layer, slot, count) {
     const desktopX = [11, 29, 47, 65, 88];
     const mobileY = [9, 28, 47, 66, 89];
-    const spread = count === 1 ? [50] : count === 2 ? [27, 73] : [16, 50, 84];
+    const spread = count === 1 ? [50] : count === 2 ? [27, 73] : [20, 50, 80];
     return {
       x: desktopX[layer],
       y: spread[slot],

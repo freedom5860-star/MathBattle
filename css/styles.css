@@ -2210,3 +2210,280 @@ body:has(#screen-upgrade:not([hidden])) { height: auto; overflow: visible; }
 .upgrade-shell { height: auto; grid-template-rows: none; padding-bottom: 96px; }
 .zukan-shell { padding-bottom: 96px; }
 .zukan-top-bar { justify-content: flex-end; }
+
+/* ---- 0.6.5: smartphone whole-screen audit fixes ---- */
+.area-selector { grid-column: 1 / -1; }
+.popover-close {
+  position: absolute; top: 8px; right: 8px; width: 44px; height: 44px;
+  border: 0; border-radius: 50%; background: #e0f2fe; color: var(--ink);
+  font-size: 1.35rem; font-weight: 1000; line-height: 1;
+}
+.home-popover { position: relative; }
+.toast { width: max-content; }
+.btn-ghost { border: 2px solid #bfdbfe; background: #eff6ff; }
+.delete-profile { width: 44px; height: 44px; top: 4px; right: 4px; }
+.switch { height: 44px; }
+.switch span { top: 4px; bottom: 4px; }
+.btn-small { min-height: 44px; }
+.free-enemy-grid .enemy-art { overflow: hidden; }
+.free-enemy-grid .enemy-art .monster-img,
+.free-enemy-grid .monster-img { max-height: 58px; }
+.zukan-rarity-slots .rarity-slot { min-width: 0; }
+.zukan-rarity-slots .rarity-slot-stars { letter-spacing: 0; white-space: nowrap; }
+.upgrade-action-bar, .zukan-action-bar { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); }
+.zukan-action-bar { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.upgrade-action-bar .btn, .zukan-action-bar .btn { min-width: 0; }
+html { scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+
+@media (max-width: 899px) {
+  .app-shell {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .adventure-main-panel .home-popover {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .upgrade-action-bar, .zukan-action-bar {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  .home-command, .result-actions { bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .modal-backdrop {
+    padding-top: max(18px, env(safe-area-inset-top));
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .modal-card { max-height: calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; }
+
+  /* Home: area choices get the full panel width and readable notes. */
+  .area-choice { min-height: 76px; padding: 8px 4px; }
+  .area-choice-note { font-size: .72rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .area-choice-operation { font-size: .74rem; }
+  .color-row { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); justify-items: center; }
+  .records-grid { gap: 8px; }
+  .record-box { min-width: 0; padding: 10px 6px; overflow-wrap: anywhere; }
+  .record-box strong { font-size: 1.12rem; overflow-wrap: anywhere; }
+
+  /* Adventure chrome stays compact so the actual choice is visible. */
+  .adventure-header {
+    flex-direction: row; align-items: center; gap: 8px;
+    padding: 9px 11px; border-radius: 20px;
+  }
+  .adventure-header > div:first-child { min-width: 0; flex: 1 1 auto; }
+  .adventure-title { font-size: 1.28rem; line-height: 1.2; white-space: nowrap; }
+  .adventure-subtitle { display: none; }
+  .adventure-header-actions {
+    flex: 0 1 auto; flex-wrap: nowrap; justify-content: flex-end; gap: 6px;
+  }
+  .adventure-header-actions .resource-bar { flex-wrap: nowrap; gap: 4px; }
+  .adventure-header-actions .resource-pill { padding: 6px 7px; font-size: .8rem; }
+  .adventure-header-actions .btn {
+    flex: 0 0 auto; min-height: 48px; padding: 6px 9px;
+    font-size: .88rem; white-space: nowrap;
+  }
+  .btn-sub { font-size: .68rem; }
+  .adventure-shell { gap: 8px; }
+  .adventure-hero-panel {
+    grid-template-columns: 72px minmax(0,1fr); gap: 4px 10px;
+    padding: 8px 11px; align-items: center;
+  }
+  .adventure-hero-panel .hero-art {
+    width: 72px; max-height: 86px; grid-row: 1 / span 4; overflow: visible;
+  }
+  .adventure-hero-panel .equipped-label { font-size: .84rem; padding: 4px 9px; }
+  .adventure-hero-panel .stat-line { margin: 1px 0; font-size: .9rem; }
+  .adventure-buff-box { margin: 2px 0; padding: 6px 9px; }
+  .adventure-buff-box p { font-size: .84rem; line-height: 1.4; }
+  .adventure-hero-panel .muted { font-size: .8rem; line-height: 1.4; }
+
+  /* Draft and reward: compare all three candidates at once. */
+  .draft-stage { padding: 12px 10px; align-self: start; }
+  .draft-title { font-size: 1.45rem; margin: 3px 0; }
+  .draft-stage > .muted { margin: 4px 0 8px; font-size: .88rem; line-height: 1.45; }
+  .buff-choice-grid,
+  .draft-grid-2, .draft-grid-3 {
+    grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; margin-top: 8px;
+  }
+  .draft-grid-2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .buff-card, .draft-stage .draft-card {
+    min-width: 0; min-height: 0; gap: 3px; padding: 9px 5px;
+    border-radius: 17px; font-size: .82rem; line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .buff-card strong, .draft-card strong { font-size: .94rem; line-height: 1.3; }
+  .draft-card .rarity-stars, .buff-card .rarity-stars { font-size: .9rem; letter-spacing: 0; white-space: nowrap; }
+  .draft-weapon-art, .draft-stage .draft-weapon-art { width: 100%; height: 68px; }
+  .buff-icon { font-size: 2.2rem; }
+  .buff-card .small { font-size: .76rem; line-height: 1.35; }
+  .adventure-choice-panel { padding: 12px 10px; }
+  .adventure-choice-panel .section-title { font-size: 1.35rem; margin-bottom: 5px; }
+  .adventure-choice-panel > .muted { margin: 3px 0; font-size: .9rem; }
+  .adventure-node-result { padding: 14px 12px; }
+  .adventure-result-icon { font-size: 2.7rem; }
+  .adventure-continue-btn {
+    position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5;
+    min-height: 58px; margin-top: 10px;
+  }
+
+  /* Map: fit the terrain in the remaining viewport and keep labels in. */
+  .adventure-layout { gap: 8px; }
+  .adventure-map-panel { padding: 10px 8px 12px; }
+  .adventure-layout .adventure-map-panel { padding-bottom: 12px; }
+  .adventure-map-head .section-title { font-size: 1.25rem; }
+  .adventure-terrain {
+    height: clamp(430px, calc(100dvh - 300px), 620px);
+    min-height: 430px; margin-top: 7px;
+  }
+  .map-node { width: 96px; }
+  .map-node-circle { width: 54px; height: 54px; border-width: 3px; }
+  .map-node.strong .map-node-circle { width: 62px; height: 62px; }
+  .map-node.boss .map-node-circle { width: 68px; height: 68px; }
+  .map-node-art { width: 44px; height: 40px; }
+  .map-node.strong .map-node-art { width: 54px; height: 48px; }
+  .map-node.boss .map-node-art { width: 58px; height: 50px; }
+  .map-node-label { max-width: 96px; padding: 1px 7px; font-size: .78rem; white-space: nowrap; }
+  .map-node-reward {
+    max-width: 96px; white-space: normal; overflow-wrap: anywhere;
+    font-size: .66rem; line-height: 1.3; text-align: center;
+  }
+  .map-node-mark { font-size: .66rem; line-height: 1.25; }
+  .map-scene { left: 76%; font-size: 1.45rem; }
+  .adventure-map-hint { margin-top: 6px; font-size: .82rem; line-height: 1.4; }
+
+  /* Battle: one viewport, choices always visible even at 360x740. */
+  #screen-battle { height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))); }
+  .battle-wrap {
+    height: 100%; display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 8px;
+  }
+  .battle-stage {
+    min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr);
+    padding: 9px; border-radius: 24px;
+  }
+  .battle-top { padding: 6px 8px; border-radius: 15px; gap: 6px; }
+  .battle-top-row { flex-wrap: nowrap; gap: 5px; min-width: 0; }
+  .enemy-name { font-size: 1.05rem; white-space: nowrap; }
+  .battle-round-tag, .battle-node-tag, .battle-weapon-tag, .battle-effect-tag {
+    padding: 2px 7px; font-size: .72rem; line-height: 1.35; white-space: nowrap;
+  }
+  .battle-node-tag { overflow: hidden; text-overflow: ellipsis; }
+  .battle-weapon-row { margin-top: 2px; }
+  .battle-weapon-tag { overflow: hidden; text-overflow: ellipsis; }
+  .battle-effect-tag { display: none; }
+  .hp-track { height: 17px; margin-top: 3px; }
+  .hp-text { font-size: .82rem; white-space: nowrap; }
+  #quit-battle { min-height: 44px; padding: 7px 10px; white-space: nowrap; }
+  .battle-field { min-height: 0; height: 100%; }
+  .battle-hero { left: 0; bottom: 0; width: min(218px, 54vw); max-height: 100%; }
+  .battle-enemy { right: 1%; top: 0; width: min(198px, 50vw); max-height: 88%; }
+  .battle-hero .hero-integrated-img, .battle-enemy .monster-img {
+    max-height: 100%; object-fit: contain;
+  }
+  .combo-badge { min-width: 84px; padding: 6px 8px; }
+  .combo-badge strong { font-size: 1.5rem; }
+  .question-panel { margin-top: 0; padding: 8px 10px 10px; }
+  .feedback { min-height: 1.7rem; font-size: 1rem; line-height: 1.3; }
+  .problem { margin: 0 0 4px; font-size: clamp(2.65rem, 12vw, 4.2rem); }
+  .dots-row { min-height: 0; margin-bottom: 4px; }
+  .dots-row:empty { display: none; }
+  .dot { width: 15px; height: 15px; }
+  .choices { gap: 8px; }
+  .choice-btn { min-height: 68px; border-radius: 19px; }
+
+  /* Results: actions in a 2x2 grid, never clipped by a sticky row. */
+  .result-hero { padding: 12px; }
+  .result-hero .hero-art { width: min(168px, 48vw); }
+  .victory-banner { padding: 9px 12px 7px; }
+  .victory-title { font-size: 2.2rem; }
+  .clear-medals { font-size: 2.2rem; }
+  .result-actions {
+    display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px;
+  }
+  .result-actions .btn {
+    min-width: 0; min-height: 52px; padding: 10px 6px;
+    font-size: .95rem; white-space: normal; overflow-wrap: anywhere;
+  }
+  .adventure-result-hero .result-actions .btn { white-space: normal; }
+
+  /* Forge/zukan sticky bars reserve their own space. */
+  .upgrade-shell, .zukan-shell {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+  .forge-locked-grid { grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); }
+  .forge-locked-card { min-width: 0; }
+  .forge-locked-desc, .forge-locked-cost { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 420px) {
+  .adventure-header-actions .resource-bar { display: none; }
+  .adventure-title { font-size: 1.16rem; }
+  .buff-card, .draft-stage .draft-card { padding: 8px 4px; font-size: .78rem; }
+  .draft-weapon-art, .draft-stage .draft-weapon-art { height: 60px; }
+  .map-node { width: 90px; }
+  .map-node-label, .map-node-reward { max-width: 90px; }
+  .zukan-rarity-slots { gap: 5px; }
+  .zukan-rarity-slots .rarity-slot-stars { font-size: .78rem; }
+}
+
+@media (max-height: 760px) and (max-width: 899px) {
+  .adventure-terrain { height: clamp(390px, calc(100dvh - 286px), 520px); min-height: 390px; }
+  .battle-hero { width: min(196px, 52vw); }
+  .battle-enemy { width: min(178px, 48vw); }
+  .choice-btn { min-height: 62px; }
+  .problem { font-size: clamp(2.4rem, 11vw, 3.6rem); }
+}
+
+/* 0.6.5 final: prevent nowrap headers/battle bar widening layout */
+@media (max-width: 899px) {
+  .adventure-header { max-width: 100%; overflow: hidden; }
+  .adventure-header > div:first-child { flex: 1 1 0; min-width: 0; }
+  .adventure-title { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; }
+  .adventure-header-actions { flex: 0 0 auto; }
+  .adventure-header-actions .resource-bar { display: none; }
+  .adventure-header-actions .btn { min-height: 44px; padding: 6px 8px; font-size: .84rem; }
+  .adventure-header-actions .btn-sub { display: none; }
+  .battle-wrap, .battle-stage, .battle-top { min-width: 0; max-width: 100%; }
+  .enemy-status { flex: 1 1 0; min-width: 0; }
+  .battle-top-row { min-width: 0; max-width: 100%; }
+  .battle-top-row > * { min-width: 0; }
+  .enemy-name { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+  .battle-round-tag { flex: 0 0 auto; }
+  .battle-node-tag, .battle-weapon-tag { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; }
+  .hp-text { flex: 0 0 auto; }
+  #quit-battle { flex: 0 0 auto; }
+  /* Result actions always reachable on phones */
+  .result-hero { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .result-actions {
+    position: fixed; left: 12px; right: 12px; z-index: 40;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    padding: 9px; border-radius: 22px;
+    background: rgba(15,23,42,.94); border: 2px solid rgba(253,224,71,.6);
+    box-shadow: 0 14px 34px rgba(2,8,30,.4);
+  }
+  /* Forge: compact top so rank button clears sticky bar at 360x740 */
+  .forge-items, .forge-rank-panel, .forge-unlock-panel { padding: 10px 12px; }
+  .forge-title { font-size: 1.25rem; }
+  .forge-item-bar { gap: 5px; }
+  .forge-item-bar .resource-pill { padding: 5px 8px; font-size: .82rem; }
+  .forge-rank-button { min-height: 52px; padding: 10px 14px; }
+  /* Map nodes: shorter stack so layers do not overlap */
+  .map-node { gap: 1px; }
+  .map-node-circle { width: 48px; height: 48px; }
+  .map-node.strong .map-node-circle { width: 54px; height: 54px; }
+  .map-node.boss .map-node-circle { width: 60px; height: 60px; }
+  .map-node-art { width: 38px; height: 34px; }
+  .map-node.strong .map-node-art { width: 46px; height: 40px; }
+  .map-node.boss .map-node-art { width: 52px; height: 44px; }
+  .map-scene { display: none; }
+}
+@media (max-height: 760px) and (max-width: 899px) {
+  .adventure-hero-panel { grid-template-columns: 56px minmax(0,1fr); padding: 6px 9px; }
+  .adventure-hero-panel .hero-art { width: 56px; max-height: 68px; }
+  .adventure-hero-panel .stat-line { font-size: .82rem; }
+  .adventure-buff-box { padding: 4px 8px; }
+  .adventure-buff-box p { font-size: .78rem; line-height: 1.3; }
+  .adventure-choice-panel { padding: 9px 8px; }
+  .buff-card, .draft-stage .draft-card { padding: 7px 4px; gap: 2px; }
+  .buff-icon { font-size: 1.7rem; }
+  .draft-weapon-art, .draft-stage .draft-weapon-art { height: 48px; }
+  .buff-card .rarity-stars, .draft-card .rarity-stars { font-size: .72rem; max-width: 100%; overflow: hidden; }
+  .forge-rank-panel p { margin: 4px 0; line-height: 1.4; }
+}
