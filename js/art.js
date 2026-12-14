@@ -1,7 +1,22 @@
 (function (root) {
   'use strict';
 
-  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.5.1';
+  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.6.0';
+  const ASSET_VERSION = '0.6.0';
+
+  function evolutionStage(rarity) {
+    const value = Math.min(5, Math.max(1, Math.floor(rarity) || 1));
+    return value >= 5 ? 3 : value >= 3 ? 2 : 1;
+  }
+  function heroWeaponSrc(weaponId, rarity) {
+    return `assets/hero-weapons/${weaponId}-${evolutionStage(rarity)}.webp?v=${ASSET_VERSION}`;
+  }
+  function weaponSrc(weaponId, rarity) {
+    return `assets/weapons/${weaponId}-${evolutionStage(rarity)}.webp?v=${ASSET_VERSION}`;
+  }
+  function monsterSrc(enemyId) {
+    return `assets/monsters/${enemyId}.webp?v=${ASSET_VERSION}`;
+  }
 
   // Layered hero composition:
   //   1. weapon layer (SVG today; can be swapped for a transparent weapon image)
@@ -141,8 +156,22 @@
   const WEAPON_NAMES = {
     flame_sword: 'フレイムソード',
     thunder_hammer: 'サンダーハンマー',
+    bubble_gun: 'バブルガン',
     ice_lance: 'こおりのランス',
-    star_staff: 'ほしのスタッフ'
+    candy_hammer: 'キャンディハンマー',
+    laser_blaster: 'レーザーブラスター',
+    star_staff: 'ほしのスタッフ',
+    star_bomb: 'ほしボム',
+    thunder_bow: 'かみなりの弓',
+    dragon_claw: 'ドラゴンのつめ',
+    crystal_bomb: 'すいしょうボム',
+    magma_launcher: 'マグマランチャー'
+  };
+  const MONSTER_NAMES = {
+    slime: 'スライム', mushroom: 'キノコ', strong_slime: 'つよい スライム',
+    goblin: 'ゴブリン', bat: 'コウモリ', armored_goblin: 'よろいゴブリン',
+    golem: 'ゴーレム', lava_slime: 'ようがんスライム',
+    magma_golem: 'マグマゴーレム', volcano_golem: 'かざんゴーレム'
   };
 
   function weaponGroup(weaponId, rarity, id) {
@@ -164,12 +193,28 @@
   function heroArt(weaponId, options) {
     const opts = options || {};
     const rarity = Math.min(5, Math.max(1, Math.floor(opts.rarity) || 1));
-    const id = uid(opts.uid || 'hero');
+    const stage = evolutionStage(rarity);
+    const weaponName = WEAPON_NAMES[weaponId] || 'ぶき';
+    const particles = rarity >= 5
+      ? Array.from({ length: 10 }, (_, i) =>
+          `<span class="rarity-particle" style="--px:${8 + (i * 37) % 84}%;--py:${10 + (i * 29) % 70}%;--pd:${(i % 5) * 0.35}s" aria-hidden="true">✦</span>`).join('')
+      : '';
+    return `
+    <div class="hero-integrated evolution-${stage}${rarity >= 5 ? ' hero-final' : ''}" role="img" aria-label="赤いスカーフと星の鎧を身につけ、${weaponName}を持った主人公">
+      <img class="hero-integrated-img" src="${heroWeaponSrc(weaponId, rarity)}" alt="" draggable="false"
+        onerror="this.classList.add('art-img-missing');this.nextElementSibling.hidden=false;">
+      <div class="art-fallback" hidden>${heroCompositeFallback(weaponId, rarity, opts.uid)}</div>
+      ${particles}
+    </div>`;
+  }
+
+  // Legacy layered composition, kept only as an image-load fallback.
+  function heroCompositeFallback(weaponId, rarity, uidValue) {
+    const id = uid(uidValue || 'hero');
     const evolved = rarity >= 4;
     const anchor = WEAPON_ANCHORS[weaponId] || WEAPON_ANCHORS.flame_sword;
-    const weaponName = WEAPON_NAMES[weaponId] || 'ぶき';
     return `
-    <div class="hero-composite${evolved ? ' hero-evolved' : ''}" role="img" aria-label="赤いスカーフと星の鎧を身につけ、${weaponName}を持った主人公">
+    <div class="hero-composite${evolved ? ' hero-evolved' : ''}" aria-hidden="true">
       <svg class="hero-layer hero-weapon-layer" viewBox="0 0 1050 880" aria-hidden="true" focusable="false">
         ${weaponDefs(id)}
         <g transform="translate(${anchor.x} ${anchor.y}) rotate(${anchor.angle}) scale(${anchor.scale * (0.94 + rarity * 0.035)})">
@@ -177,15 +222,32 @@
         </g>
       </svg>
       <img class="hero-layer hero-image-layer" src="${HERO_IMAGE_SRC}" alt="" aria-hidden="true" draggable="false">
-      <svg class="hero-layer hero-effect-layer" viewBox="0 0 1050 880" aria-hidden="true" focusable="false">
-        ${evolved ? `
-          <ellipse cx="560" cy="438" rx="430" ry="420" fill="none" stroke="#fde047" stroke-width="5" opacity="0.5"/>
-          <ellipse cx="560" cy="438" rx="392" ry="382" fill="#facc15" opacity="0.08"/>
-          ${stars(3, 452, 54, 92, 17, '#fde047')}
-        ` : ''}
-        ${rarity > 1 ? stars(rarity, 130, 470, 34, 12, '#fde047') : ''}
-      </svg>
     </div>`;
+  }
+
+  // Weapon-only image for draft / collection / forge / reward cards,
+  // with the SVG as fallback. silhouette hides unobtained evolutions.
+  function weaponArt(weaponId, options) {
+    const opts = options || {};
+    const rarity = Math.min(5, Math.max(1, Math.floor(opts.rarity) || 1));
+    const stage = evolutionStage(rarity);
+    return `<span class="weapon-img-wrap evolution-${stage}${opts.silhouette ? ' art-silhouette' : ''}">
+      <img class="weapon-img" src="${weaponSrc(weaponId, rarity)}" alt="${WEAPON_NAMES[weaponId] || 'ぶき'} ほし${rarity}" draggable="false"
+        onerror="this.classList.add('art-img-missing');this.nextElementSibling.hidden=false;">
+      <span class="art-fallback" hidden>${weaponSVG(weaponId, { rarity, uid: opts.uid })}</span>
+      ${rarity >= 5 && !opts.silhouette ? '<span class="rarity-particle rarity-particle-card" aria-hidden="true">✦</span>' : ''}
+    </span>`;
+  }
+
+  // Monster image with SVG fallback; map icons stay as they are and the
+  // artId ties the icon to this exact monster.
+  function enemyArt(enemyId, options) {
+    const id = enemyId || 'slime';
+    return `<span class="monster-img-wrap">
+      <img class="monster-img" src="${monsterSrc(id)}" alt="${MONSTER_NAMES[id] || 'モンスター'}" draggable="false"
+        onerror="this.classList.add('art-img-missing');this.nextElementSibling.hidden=false;">
+      <span class="art-fallback" hidden>${enemySVG(id, options)}</span>
+    </span>`;
   }
 
   // Backwards-compatible name used by app.js.
@@ -493,5 +555,5 @@
     return enemySVG(node && (node.artId || node.enemyId));
   }
 
-  root.ComboArt = { heroArt, heroSVG, enemySVG, nodeArtSVG, weaponSVG, WEAPON_ANCHORS, HERO_IMAGE_SRC };
+  root.ComboArt = { heroArt, heroSVG, enemySVG, enemyArt, nodeArtSVG, weaponSVG, weaponArt, evolutionStage, heroWeaponSrc, weaponSrc, monsterSrc, WEAPON_ANCHORS, HERO_IMAGE_SRC };
 })(typeof self !== 'undefined' ? self : this);

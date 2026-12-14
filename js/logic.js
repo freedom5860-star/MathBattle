@@ -203,12 +203,71 @@
       damage = combo * attack + Math.floor(combo / 3) * 8 * multiplier;
     } else if (weapon.id === 'star_staff') {
       damage = combo * attack + combo * 4 * multiplier;
+    } else if (weapon.id === 'laser_blaster') {
+      damage = combo * attack + Math.max(0, combo - 4) * 6 * multiplier;
+    } else if (weapon.id === 'bubble_gun') {
+      damage = (combo + 2) * attack;
+    } else if (weapon.id === 'star_bomb') {
+      damage = combo * attack + 20 * multiplier;
+    } else if (weapon.id === 'candy_hammer') {
+      damage = combo * attack + (options.missed ? 15 * multiplier : 0);
+    } else if (weapon.id === 'thunder_bow') {
+      damage = combo * attack + Math.floor(combo / 4) * 12 * multiplier;
+    } else if (weapon.id === 'dragon_claw') {
+      damage = combo * attack + (options.missed ? combo * 3 * multiplier : 0);
+    } else if (weapon.id === 'crystal_bomb') {
+      damage = combo * attack + Math.floor(combo / 3) * 10 * multiplier + (options.missed ? 10 * multiplier : 0);
+    } else if (weapon.id === 'magma_launcher') {
+      damage = combo * attack + 15 * multiplier;
     } else {
       damage = combo * attack;
     }
 
     const difficultyMultiplier = Data.DIFFICULTY_MULTIPLIER[difficulty] || 1;
     return Math.max(1, Math.floor(damage * difficultyMultiplier));
+  }
+
+  // Evolution stages: rarity 1-2 / 3-4 / 5 (final evolution).
+  function evolutionStage(rarity) {
+    const value = clampRarity(rarity);
+    if (value >= 5) return 3;
+    if (value >= 3) return 2;
+    return 1;
+  }
+
+  function materialCount(profile, materialId) {
+    const materials = profile && profile.materials ? profile.materials : {};
+    return Math.max(0, Math.floor(Number(materials[materialId]) || 0));
+  }
+
+  // Unlock needs coins and, for area-limited weapons, boss materials.
+  function canUnlockWeapon(profile, weapon) {
+    if (!profile || !weapon) return false;
+    if (profile.unlockedWeapons && profile.unlockedWeapons[weapon.id]) return false;
+    if ((profile.coins || 0) < (weapon.unlockCost || 0)) return false;
+    if (weapon.materialId && materialCount(profile, weapon.materialId) < (weapon.materialCost || 0)) return false;
+    return true;
+  }
+
+  function unlockWeapon(profile, weapon) {
+    if (!canUnlockWeapon(profile, weapon)) return false;
+    profile.coins -= weapon.unlockCost || 0;
+    if (weapon.materialId) {
+      if (!profile.materials) profile.materials = {};
+      profile.materials[weapon.materialId] = materialCount(profile, weapon.materialId) - (weapon.materialCost || 0);
+    }
+    if (!profile.unlockedWeapons) profile.unlockedWeapons = {};
+    profile.unlockedWeapons[weapon.id] = true;
+    return true;
+  }
+
+  // One area material drops for certain from the area boss.
+  function grantBossMaterial(profile, areaId) {
+    const material = Data.materialForArea(areaId);
+    if (!profile || !material) return null;
+    if (!profile.materials) profile.materials = {};
+    profile.materials[material.id] = materialCount(profile, material.id) + 1;
+    return material;
   }
 
   // A weapon can appear at most one star above the best rarity recorded
@@ -571,6 +630,11 @@
     rarityMultiplier,
     weaponAttack,
     calculateDamage,
+    evolutionStage,
+    materialCount,
+    canUnlockWeapon,
+    unlockWeapon,
+    grantBossMaterial,
     rollRarity,
     rarityCapFor,
     unlockedWeaponIds,

@@ -1976,3 +1976,36 @@ body.no-animation .map-hero-pin, body.no-animation .map-hero-pin-inner { animati
     width: auto; max-height: 72dvh; overflow: auto;
   }
 }
+
+/* ---- 0.6.0: integrated weapon images, evolution, rarity frames ---- */
+.hero-integrated { position: relative; width: 100%; }
+.hero-integrated-img { width: 100%; height: auto; display: block; }
+.art-img-missing { display: none !important; }
+.weapon-img-wrap, .monster-img-wrap { position: relative; display: inline-grid; place-items: center; width: 100%; height: 100%; }
+.weapon-img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
+.weapon-art-box .weapon-img { height: 100%; }
+.draft-weapon-art .weapon-img, .zukan-weapon-art .weapon-img { max-height: 150px; }
+.rarity-slot-art .weapon-img { max-height: 64px; }
+.monster-img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
+.enemy-art .monster-img { max-height: 104px; }
+.battle-enemy .monster-img { width: 100%; animation: monster-float 2.6s ease-in-out infinite; }
+@keyframes monster-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+.art-silhouette img, .art-silhouette svg { filter: brightness(0) opacity(.45); }
+.rarity-frame-1 { border: 3px solid #b87333 !important; }
+.rarity-frame-2 { border: 3px solid #c0c8d4 !important; box-shadow: 0 0 0 2px #8d99ae33, 0 10px 24px rgba(100,116,139,.25); }
+.rarity-frame-3 { border: 3px solid #f5c542 !important; box-shadow: 0 0 18px rgba(245,197,66,.45); }
+.rarity-frame-4 { border: 3px solid #f59e0b !important; box-shadow: 0 0 24px rgba(245,158,11,.6); }
+.rarity-frame-5 { border: 4px solid transparent !important; background: linear-gradient(#fff,#fff) padding-box, linear-gradient(120deg,#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa,#f472b6) border-box !important; box-shadow: 0 0 30px rgba(167,139,250,.65); }
+.rarity-particle { position: absolute; left: var(--px,50%); top: var(--py,20%); color: #fde047; font-size: 20px; pointer-events: none; animation: rarity-twinkle 1.8s ease-in-out var(--pd,0s) infinite; text-shadow: 0 0 8px #facc15; }
+.rarity-particle-card { left: auto; right: 6px; top: 2px; --pd: 0s; }
+@keyframes rarity-twinkle { 0%,100% { opacity: .15; transform: scale(.7) rotate(0deg); } 50% { opacity: 1; transform: scale(1.25) rotate(35deg); } }
+.hero-final .hero-integrated-img { filter: drop-shadow(0 0 22px rgba(250,204,21,.65)); }
+.evolution-backdrop { display: grid; place-items: center; }
+.evolution-card { background: #fff; border-radius: 24px; padding: 22px 26px; text-align: center; max-width: min(420px, 92vw); animation: evolution-pop .55s cubic-bezier(.2,1.6,.4,1); }
+@keyframes evolution-pop { 0% { transform: scale(.6); filter: brightness(2.4); } 60% { transform: scale(1.06); } 100% { transform: scale(1); filter: brightness(1); } }
+.evolution-title { font-size: 1.5rem; font-weight: 800; margin: 0 0 8px; color: #b45309; }
+.evolution-art { width: min(280px, 70vw); margin: 0 auto; }
+.evolution-name { font-size: 1.2rem; font-weight: 800; margin: 8px 0 2px; }
+.evolution-stars { font-size: 1.15rem; color: #d97706; margin: 2px 0 14px; letter-spacing: 2px; }
+.material-pill { font-size: .82rem; }
+.no-animation .battle-enemy .monster-img, .no-animation .rarity-particle, .no-animation .evolution-card { animation: none; }

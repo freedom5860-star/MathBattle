@@ -222,6 +222,46 @@
     return '★'.repeat(count) + '☆'.repeat(5 - count);
   }
 
+  function unlockCostText(weapon) {
+    const material = weapon.materialId ? Data.materialById(weapon.materialId) : null;
+    return material
+      ? `コイン${weapon.unlockCost}＋${material.icon}${material.name}${weapon.materialCost}こ`
+      : `コイン${weapon.unlockCost}`;
+  }
+
+  function materialSummary(current) {
+    return Data.MATERIALS.map((material) =>
+      `<span class="resource-pill material-pill">${material.icon} ${material.name} ${Logic.materialCount(current, material.id)}</span>`).join('');
+  }
+
+  // Rarity-up / evolution celebration. Skippable by tapping anywhere;
+  // it never rushes the calculation because it only appears between
+  // battles, after a reward choice.
+  function showEvolution(weapon, fromRarity, toRarity) {
+    const evolved = Logic.evolutionStage(toRarity) > Logic.evolutionStage(fromRarity);
+    const root = document.getElementById('modal-root');
+    root.innerHTML = `
+      <div class="modal-backdrop evolution-backdrop" role="presentation">
+        <div class="evolution-card rarity-frame-${toRarity}" role="dialog" aria-modal="true" aria-label="レアリティアップ">
+          <p class="evolution-title">${evolved ? '✨ しんかした！ ✨' : '★ レアリティアップ！ ★'}</p>
+          <div class="evolution-art">${Art.heroSVG(weapon.id, { rarity: toRarity, uid: 'evolution-hero' })}</div>
+          <p class="evolution-name">${weapon.icon} ${escapeHtml(weapon.name)}</p>
+          <p class="evolution-stars">${rarityStars(fromRarity)} → ${rarityStars(toRarity)}</p>
+          <button class="btn btn-primary" data-evolution-close>やったね！</button>
+          <p class="muted small">タップでも とじられるよ</p>
+        </div>
+      </div>`;
+    const close = () => { root.innerHTML = ''; };
+    root.querySelector('.evolution-backdrop').addEventListener('click', close);
+    const timer = window.setTimeout(close, 4000);
+    root.querySelector('[data-evolution-close]').addEventListener('click', (event) => {
+      event.stopPropagation();
+      window.clearTimeout(timer);
+      close();
+    });
+    root.querySelector('[data-evolution-close]').focus();
+  }
+
   function weaponInstanceLabel(instance) {
     const weapon = Data.weaponById(instance.weaponId);
     return `${weapon.name} ${rarityStars(instance.rarity)}`;
@@ -238,8 +278,7 @@
   }
 
   function canUnlockAny(current) {
-    return Data.WEAPONS.some((weapon) =>
-      !current.unlockedWeapons[weapon.id] && current.coins >= weapon.unlockCost);
+    return Data.WEAPONS.some((weapon) => Logic.canUnlockWeapon(current, weapon));
   }
 
   function canForgeRankUp(current) {
@@ -252,6 +291,7 @@
       <div class="resource-bar" aria-label="もっているアイテム">
         <span class="resource-pill">🪙 コイン ${current.coins}</span>
         <span class="resource-pill">💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${current.stones}</span>
+        ${materialSummary(current)}
       </div>`;
   }
 
@@ -395,7 +435,7 @@
               const unlocked = current.unlocked[enemy.id];
               return `
               <button class="enemy-card ${selectedEnemyId === enemy.id ? 'selected' : ''} ${unlocked ? '' : 'enemy-locked'}" data-enemy="${enemy.id}" ${unlocked ? '' : 'disabled'} aria-pressed="${selectedEnemyId === enemy.id}">
-                <span class="enemy-art">${Art.enemySVG(enemy.id)}</span>
+                <span class="enemy-art">${Art.enemyArt(enemy.id)}</span>
                 <h3>${enemy.name}</h3>
                 ${unlocked
                   ? `<span class="badge ${enemy.difficulty.toLowerCase()}">${enemy.difficultyLabel}</span>`
@@ -409,7 +449,7 @@
               const unlocked = current.unlockedWeapons[weapon.id];
               return `
               <button class="weapon-card ${current.equippedWeaponId === weapon.id ? 'selected' : ''} ${unlocked ? '' : 'weapon-locked'}" data-weapon="${weapon.id}" ${unlocked ? '' : 'disabled'} aria-pressed="${current.equippedWeaponId === weapon.id}">
-                <span class="weapon-art-box">${Art.weaponSVG(weapon.id, { rarity: unlocked ? freeRarity : 1 })}</span>
+                <span class="weapon-art-box">${Art.weaponArt(weapon.id, { rarity: unlocked ? freeRarity : 1 })}</span>
                 <h3>${weapon.name}</h3>
                 ${unlocked
                   ? `<p class="level-stars">${rarityStars(freeRarity)}</p>
@@ -674,8 +714,8 @@
           ${adventure.draftCandidates.map((candidate, index) => {
             const weapon = Data.weaponById(candidate.weaponId);
             return `
-            <button class="buff-card draft-card rarity-${candidate.rarity}" data-draft-choice="${index}">
-              <span class="draft-weapon-art">${Art.weaponSVG(weapon.id, { rarity: candidate.rarity })}</span>
+            <button class="buff-card draft-card rarity-${candidate.rarity} rarity-frame-${candidate.rarity}" data-draft-choice="${index}">
+              <span class="draft-weapon-art">${Art.weaponArt(weapon.id, { rarity: candidate.rarity })}</span>
               <strong>${weapon.icon} ${weapon.name}</strong>
               <span class="rarity-stars">${rarityStars(candidate.rarity)}</span>
               <span>こうげきりょく ${Logic.weaponAttack(weapon, candidate.rarity)}</span>
@@ -700,8 +740,8 @@
               const attack = Logic.weaponAttack(weapon, choice.rarity);
               const arrow = attack > currentAttack ? '⬆ つよくなる' : attack < currentAttack ? '⬇ よわくなる' : '➡ おなじくらい';
               return `
-              <button class="buff-card rarity-${choice.rarity}" data-reward-choice="${index}">
-                <span class="draft-weapon-art">${Art.weaponSVG(weapon.id, { rarity: choice.rarity })}</span>
+              <button class="buff-card rarity-${choice.rarity} rarity-frame-${choice.rarity}" data-reward-choice="${index}">
+                <span class="draft-weapon-art">${Art.weaponArt(weapon.id, { rarity: choice.rarity })}</span>
                 <strong>あたらしいぶき</strong>
                 <span>${weapon.icon} ${weapon.name}</span>
                 <span class="rarity-stars">${rarityStars(choice.rarity)}</span>
@@ -714,8 +754,8 @@
               const maxed = adventure.weapon.rarity >= 5;
               const attack = Logic.weaponAttack(currentWeapon, choice.rarity);
               return `
-              <button class="buff-card rarity-${choice.rarity}" data-reward-choice="${index}">
-                <span class="draft-weapon-art">${Art.weaponSVG(currentWeapon.id, { rarity: choice.rarity })}</span>
+              <button class="buff-card rarity-${choice.rarity} rarity-frame-${choice.rarity}" data-reward-choice="${index}">
+                <span class="draft-weapon-art">${Art.weaponArt(currentWeapon.id, { rarity: choice.rarity })}</span>
                 <strong>いまのぶきを きたえる</strong>
                 <span>${currentWeapon.icon} ${currentWeapon.name}</span>
                 <span class="rarity-stars">${rarityStars(adventure.weapon.rarity)} → ${rarityStars(choice.rarity)}</span>
@@ -898,8 +938,10 @@
         // The main treasure reward is usable right away; coins/stones are a bonus.
         let mainReward;
         if (adventure.weapon.rarity < 5) {
+          const beforeRarity = adventure.weapon.rarity;
           adventure.weapon.rarity += 1;
           recordWeaponUse(current, adventure.weapon.weaponId, adventure.weapon.rarity);
+          window.setTimeout(() => showEvolution(Data.weaponById(adventure.weapon.weaponId), beforeRarity, adventure.weapon.rarity), 350);
           mainReward = `ほしのかけらで ${weaponInstanceLabel(adventure.weapon)} に なった！`;
         } else {
           adventure.items.hintGlasses += 1;
@@ -949,9 +991,11 @@
         grantAdventureRewards(current, adventure, { coins: 30 });
         showToast('ほしは さいこう！ コイン30こ もらったよ！');
       } else {
+        const beforeRarity = adventure.weapon.rarity;
         adventure.weapon.rarity = choice.rarity;
         recordWeaponUse(current, adventure.weapon.weaponId, choice.rarity);
         showToast(`${weaponInstanceLabel(adventure.weapon)}に きたえたよ！`);
+        window.setTimeout(() => showEvolution(Data.weaponById(adventure.weapon.weaponId), beforeRarity, choice.rarity), 350);
       }
     } else {
       const item = itemDefinition(choice.itemId);
@@ -1008,6 +1052,7 @@
       maxCombo: startCombo,
       correct: 0,
       misses: 0,
+      missedThisRound: false,
       totalDamage: 0,
       reachedTenCombo: startCombo >= 10,
       bestComboBefore: current.records.bestCombo,
@@ -1062,6 +1107,7 @@
       return;
     }
 
+    const bossMaterial = Logic.grantBossMaterial(current, adventure.areaId);
     const stars = Logic.adventureStars(adventure.misses);
     const area = Data.areaById(adventure.areaId);
     const areaIndex = Data.AREAS.findIndex((item) => item.id === area.id);
@@ -1091,7 +1137,8 @@
       totals: Object.assign({}, adventure.totals),
       usedWeaponIds: adventure.usedWeaponIds.slice(),
       canUnlock: canUnlockAny(current),
-      canForge: canForgeRankUp(current)
+      canForge: canForgeRankUp(current),
+      bossMaterial
     };
     current.adventure = null;
     battle = null;
@@ -1113,6 +1160,7 @@
           </div>
           <p class="result-enemy">${area.icon} <strong>${area.name}</strong> クリア！</p>
           ${result.newlyUnlockedArea ? `<div class="unlock-banner">🔓 あたらしいエリア「${result.newlyUnlockedArea.icon} ${result.newlyUnlockedArea.name}」に いけるようになった！</div>` : ''}
+          ${result.bossMaterial ? `<div class="unlock-banner">${result.bossMaterial.icon} ボスから「${result.bossMaterial.name}」を 1こ てにいれた！（いま ${Logic.materialCount(current, result.bossMaterial.id)}こ）</div>` : ''}
           <div class="clear-evaluation" aria-label="クリアひょうか メダル${result.stars}こ">
             <span class="clear-evaluation-label">クリアひょうか</span>
             <span class="clear-medals">${'🏅'.repeat(result.stars)}${'<span class="medal-empty">🏅</span>'.repeat(3 - result.stars)}</span>
@@ -1178,7 +1226,7 @@
     const entry = current.collection[weapon.id];
     const freeRarity = Logic.standardRarity(current.forgeRank);
     const forgeCost = Logic.forgeRankCost(current.forgeRank);
-    const canUnlock = !unlocked && current.coins >= weapon.unlockCost;
+    const canUnlock = Logic.canUnlockWeapon(current, weapon);
     const canForge = Boolean(forgeCost && current.stones >= forgeCost);
     const nextFreeRarity = Logic.standardRarity(Math.min(5, current.forgeRank + 1));
     const draftCap = Logic.rarityCapFor(current, weapon.id);
@@ -1199,14 +1247,14 @@
           ${Data.WEAPONS.map((item) => {
             const itemUnlocked = current.unlockedWeapons[item.id];
             const itemEntry = current.collection[item.id];
-            const ready = !itemUnlocked && current.coins >= item.unlockCost;
+            const ready = Logic.canUnlockWeapon(current, item);
             return `
             <button class="weapon-card ${upgradeWeaponId === item.id ? 'selected' : ''} ${itemUnlocked ? '' : 'weapon-locked'}" data-upgrade-weapon="${item.id}">
-              <span class="weapon-art-box">${Art.weaponSVG(item.id, { rarity: itemUnlocked ? Math.max(1, itemEntry.bestRarity) : 1 })}</span>
+              <span class="weapon-art-box">${Art.weaponArt(item.id, { rarity: itemUnlocked ? Math.max(1, itemEntry.bestRarity) : 1 })}</span>
               <h3>${item.name}${ready ? '<span class="notice-dot">!</span>' : ''}</h3>
               <p class="stat-line">${itemUnlocked
                 ? `さいこう ${rarityStars(itemEntry.bestRarity)}`
-                : `🔒 コイン${item.unlockCost}`}</p>
+                : `🔒 ${unlockCostText(item)}`}</p>
             </button>`;
           }).join('')}
         </div>
@@ -1229,7 +1277,7 @@
             : `
               <p><strong>まだ かいほうしていないよ</strong></p>
               <p class="muted">かいほうすると、ぼうけんのぶきこうほと フリーバトルに とうじょうするよ。</p>
-              <p class="cost-line"><strong>ひつようなもの：</strong> 🪙 ${weapon.unlockCost}コイン（いま ${current.coins}コイン）</p>`}
+              <p class="cost-line"><strong>ひつようなもの：</strong> 🪙 ${weapon.unlockCost}コイン（いま ${current.coins}コイン）${weapon.materialId ? `<br>${Data.materialById(weapon.materialId).icon} ${Data.materialById(weapon.materialId).name} ${weapon.materialCost}こ（いま ${Logic.materialCount(current, weapon.materialId)}こ）<br><span class="muted small">${Data.areaById(Data.materialById(weapon.materialId).areaId).name}のボスを たおすと 1こ もらえるよ</span>` : ''}</p>`}
           </div>
         </section>
         <section class="panel upgrade-detail">
@@ -1268,7 +1316,7 @@
                ${forgeCost ? (canForge ? '🔨 かじやランクアップ！' : 'きょうかせきが たりないよ') : 'ランクMAX'}
              </button>`
           : `<button id="unlock-weapon" class="btn btn-gold ${canUnlock ? 'enhance-ready' : ''}" ${canUnlock ? '' : 'disabled'}>
-               ${canUnlock ? `🔓 コイン${weapon.unlockCost}で かいほう！` : 'コインが たりないよ'}
+               ${canUnlock ? `🔓 ${unlockCostText(weapon)}で かいほう！` : 'まだ かいほうできないよ'}
              </button>`}
         <button id="upgrade-battle" class="btn btn-primary" ${unlocked ? '' : 'disabled'}>⚔️ たたかいに いく</button>
       </nav>
@@ -1299,9 +1347,7 @@
     const unlockButton = document.getElementById('unlock-weapon');
     if (unlockButton) {
       unlockButton.addEventListener('click', () => {
-        if (current.unlockedWeapons[weapon.id] || current.coins < weapon.unlockCost) return;
-        current.coins -= weapon.unlockCost;
-        current.unlockedWeapons[weapon.id] = true;
+        if (!Logic.unlockWeapon(current, weapon)) return;
         current.equippedWeaponId = weapon.id;
         persist();
         Audio.levelUp();
@@ -1372,7 +1418,7 @@
             return `
             <section class="panel zukan-card ${unlocked ? '' : 'zukan-locked'}" aria-label="${escapeHtml(weapon.name)}">
               <div class="zukan-card-main">
-                <span class="zukan-weapon-art">${Art.weaponSVG(weapon.id, { rarity: Math.max(1, entry.bestRarity) })}</span>
+                <span class="zukan-weapon-art">${Art.weaponArt(weapon.id, { rarity: Math.max(1, entry.bestRarity), silhouette: !unlocked })}</span>
                 <div class="zukan-card-copy">
                   <h2>${weapon.icon} ${weapon.name}</h2>
                   <p>${escapeHtml(weapon.specialDescription)}</p>
@@ -1382,14 +1428,14 @@
                     <li>さいこうレアリティ：${entry.bestRarity ? rarityStars(entry.bestRarity) : 'まだないよ'}</li>
                     <li>ぼうけんクリア：${entry.clears}かい</li>
                   </ul>`
-                  : `<p class="muted">まだ かいほうしていないよ。<br>かじやで コイン${weapon.unlockCost}こで かいほうできるよ。</p>`}
+                  : `<p class="muted">まだ かいほうしていないよ。<br>かじやで ${unlockCostText(weapon)}で かいほうできるよ。</p>`}
                 </div>
               </div>
               <div class="rarity-slots zukan-rarity-slots" aria-label="${escapeHtml(weapon.name)}のレアリティコレクション">
                 ${[1, 2, 3, 4, 5].map((rarity) => {
                   const owned = Array.isArray(entry.rarities) && entry.rarities[rarity - 1];
                   return `<span class="rarity-slot rarity-${rarity} ${owned ? 'owned' : 'not-owned'}" title="${rarityStars(rarity)} ${owned ? 'てにいれたよ' : 'まだだよ'}">
-                    <span class="rarity-slot-art">${Art.weaponSVG(weapon.id, { rarity })}</span>
+                    <span class="rarity-slot-art">${Art.weaponArt(weapon.id, { rarity, silhouette: !owned })}</span>
                     <span class="rarity-slot-stars">${'★'.repeat(rarity)}</span>
                   </span>`;
                 }).join('')}
@@ -1446,7 +1492,7 @@
             <span class="round-label">ラウンド ${battle.round}</span>
             ${battle.mode === 'adventure' ? `<span class="adventure-battle-chip">${battle.node.icon} ${escapeHtml(battle.node.label)}${battle.hint ? ' ／ 👓 ヒントのめがね' : ''}</span>` : ''}
             <span class="battle-weapon-chip">${weapon.icon} ${escapeHtml(weapon.name)} ${rarityStars(battle.rarity)}</span>
-            <div class="battle-enemy ${battle.mode === 'adventure' ? 'adventure-enemy-' + battle.node.type : ''}" id="battle-enemy">${Art.enemySVG(enemy.artId || enemy.id)}</div>
+            <div class="battle-enemy ${battle.mode === 'adventure' ? 'adventure-enemy-' + battle.node.type : ''}" id="battle-enemy">${Art.enemyArt(enemy.artId || enemy.id)}</div>
             <div class="battle-hero" id="battle-hero">
               ${Art.heroSVG(weapon.id, { rarity: battle.rarity, uid: 'battle-hero' })}
               <div id="weapon-effect" class="weapon-effect ${weaponEffectClass(weapon.id)} stage-0" aria-hidden="true">
@@ -1502,6 +1548,7 @@
       if (battle.weapon.id === 'thunder_hammer' && battle.combo >= 10) label = '⚡ 1.5ばい OK！';
       if (battle.weapon.id === 'ice_lance' && battle.combo >= 3) label = '❄️ こおりのつらら OK！';
       if (battle.weapon.id === 'star_staff' && battle.combo >= 3) label = '⭐ ほしが あつまってきた！';
+      if (!label && battle.combo >= 5) label = `${battle.weapon.icon} ${battle.weapon.specialName} OK！`;
       special.textContent = label;
       special.hidden = !label;
     }
@@ -1632,6 +1679,7 @@
       maxCombo: 0,
       correct: 0,
       misses: 0,
+      missedThisRound: false,
       totalDamage: 0,
       reachedTenCombo: false,
       bestComboBefore: current.records.bestCombo,
@@ -1715,9 +1763,9 @@
             : battle.combo >= 10
               ? 'すごい！ 10コンボいじょう！'
               : battle.combo >= 5
-                ? ({ flame_sword: 'ほのおがおおきくなってきた！', thunder_hammer: 'でんきがバチバチしてきた！', ice_lance: 'こおりが きらきらしてきた！', star_staff: 'ほしが たくさん あつまった！' })[battle.weapon.id]
+                ? (({ flame_sword: 'ほのおがおおきくなってきた！', thunder_hammer: 'でんきがバチバチしてきた！', ice_lance: 'こおりが きらきらしてきた！', star_staff: 'ほしが たくさん あつまった！' })[battle.weapon.id] || `${battle.weapon.icon} ${battle.weapon.specialName} OK！`)
                 : battle.combo >= 3
-                  ? ({ flame_sword: 'ひのこがけんにあつまってきた！', thunder_hammer: 'ひばながハンマーにあつまってきた！', ice_lance: 'こおりの かけらがあつまってきた！', star_staff: 'ほしがあつまってきた！' })[battle.weapon.id]
+                  ? (({ flame_sword: 'ひのこがけんにあつまってきた！', thunder_hammer: 'ひばながハンマーにあつまってきた！', ice_lance: 'こおりの かけらがあつまってきた！', star_staff: 'ほしがあつまってきた！' })[battle.weapon.id] || `${battle.weapon.icon} ${battle.weapon.specialName}の じゅんびが できてきた！`)
                   : 'せいかい！';
       setFeedback(messages, 'good');
       window.setTimeout(() => {
@@ -1731,6 +1779,7 @@
       }, 340);
     } else {
       battle.misses += 1;
+      battle.missedThisRound = true;
       button.classList.add('wrong');
       const correctButton = buttons.find((item) => Number(item.dataset.choice) === question.answer);
       if (correctButton) correctButton.classList.add('correct');
@@ -1750,7 +1799,8 @@
       weapon: battle.weapon,
       rarity: battle.rarity,
       combo: attackCombo,
-      difficulty: battle.enemy.difficulty
+      difficulty: battle.enemy.difficulty,
+      missed: Boolean(battle.missedThisRound)
     });
     battle.totalDamage += damage;
     battle.enemyHp = Math.max(0, battle.enemyHp - damage);
@@ -1803,6 +1853,7 @@
         );
         if (!battle || battle.finished) return;
         battle.round += 1;
+        battle.missedThisRound = false;
         battle.combo = battle.roundStartCombo || 0;
         updateComboBadge(false);
         if (battle.combo > 0) setFeedback(`さいしょから コンボ${battle.combo}！ こたえを えらぼう！`, 'good');

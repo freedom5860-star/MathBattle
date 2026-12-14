@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const APP_VERSION = '0.5.1';
+  const APP_VERSION = '0.6.0';
 
   const DIFFICULTY_MULTIPLIER = Object.freeze({
     EASY: 1.0,
@@ -52,26 +52,80 @@
     })
   ]);
 
+  // Area-limited materials: one drops for certain from each area boss,
+  // so the remaining count to a limited weapon is always predictable.
+  const MATERIALS = Object.freeze([
+    Object.freeze({ id: 'forest_gem', areaId: 'forest', name: 'もりの宝石', icon: '🌿' }),
+    Object.freeze({ id: 'crystal_shard', areaId: 'cave', name: 'すいしょうのかけら', icon: '🔮' }),
+    Object.freeze({ id: 'lava_crystal', areaId: 'volcano', name: 'ようがんの結晶', icon: '🌋' })
+  ]);
+
+  // pose: melee / gun / throw / bow-staff. family: combo (stronger the
+  // longer the combo), stable (good even with a short combo), miss
+  // (forgiving when a mistake ends the round).
   const WEAPONS = Object.freeze([
     Object.freeze({
       id: 'flame_sword', name: 'フレイムソード', shortName: 'ほのおのけん', baseAttack: 10,
-      icon: '🔥', unlockCost: 0, specialName: 'ほのおバースト',
+      icon: '🔥', unlockCost: 0, pose: 'melee', family: 'combo', specialName: 'ほのおバースト',
       specialDescription: '5コンボごとに ついかダメージ'
     }),
     Object.freeze({
       id: 'thunder_hammer', name: 'サンダーハンマー', shortName: 'かみなりのハンマー', baseAttack: 8,
-      icon: '⚡', unlockCost: 0, specialName: 'かみなりスマッシュ',
+      icon: '⚡', unlockCost: 0, pose: 'melee', family: 'combo', specialName: 'かみなりスマッシュ',
       specialDescription: '10コンボいじょうで ダメージ1.5ばい'
     }),
     Object.freeze({
+      id: 'bubble_gun', name: 'バブルガン', shortName: 'シャボンだまのじゅう', baseAttack: 7,
+      icon: '🫧', unlockCost: 150, pose: 'gun', family: 'stable', specialName: 'あわあわショット',
+      specialDescription: 'コンボがすくなくても あわが たすけてくれる'
+    }),
+    Object.freeze({
       id: 'ice_lance', name: 'こおりのランス', shortName: 'こおりのやり', baseAttack: 9,
-      icon: '❄️', unlockCost: 200, specialName: 'こおりのつらら',
+      icon: '❄️', unlockCost: 200, pose: 'melee', family: 'stable', specialName: 'こおりのつらら',
       specialDescription: '3コンボごとに ついかダメージ'
     }),
     Object.freeze({
+      id: 'candy_hammer', name: 'キャンディハンマー', shortName: 'あめのハンマー', baseAttack: 8,
+      icon: '🍭', unlockCost: 250, pose: 'melee', family: 'miss', specialName: 'あまい ごほうび',
+      specialDescription: 'まちがえても あまい かおりで ついかダメージ'
+    }),
+    Object.freeze({
+      id: 'laser_blaster', name: 'レーザーブラスター', shortName: 'ひかりのじゅう', baseAttack: 8,
+      icon: '🔫', unlockCost: 350, pose: 'gun', family: 'combo', specialName: 'ひかりのれんしゃ',
+      specialDescription: 'コンボがのびるほど ひかりのたまが ふえる'
+    }),
+    Object.freeze({
       id: 'star_staff', name: 'ほしのスタッフ', shortName: 'ほしのつえ', baseAttack: 7,
-      icon: '⭐', unlockCost: 400, specialName: 'ほしのシャワー',
+      icon: '⭐', unlockCost: 400, pose: 'bow', family: 'miss', specialName: 'ほしのシャワー',
       specialDescription: 'コンボのかずだけ ほしが ふって ついかダメージ'
+    }),
+    Object.freeze({
+      id: 'star_bomb', name: 'ほしボム', shortName: 'ほしのばくだん', baseAttack: 9,
+      icon: '💣', unlockCost: 500, pose: 'throw', family: 'stable', specialName: 'ほしの だいばくはつ',
+      specialDescription: 'コンボがすくなくても おおきな ばくはつ'
+    }),
+    Object.freeze({
+      id: 'thunder_bow', name: 'かみなりの弓', shortName: 'かみなりのゆみ', baseAttack: 8,
+      icon: '🏹', unlockCost: 650, pose: 'bow', family: 'combo', specialName: 'いかずちのや',
+      specialDescription: '4コンボごとに かみなりのやが ついかダメージ'
+    }),
+    Object.freeze({
+      id: 'dragon_claw', name: 'ドラゴンのつめ', shortName: 'ドラゴンのつめ', baseAttack: 10,
+      icon: '🐉', unlockCost: 100, materialId: 'forest_gem', materialCost: 3,
+      pose: 'melee', family: 'miss', specialName: 'ドラゴンのいかり',
+      specialDescription: 'まちがえたときほど つめが するどくなる'
+    }),
+    Object.freeze({
+      id: 'crystal_bomb', name: 'すいしょうボム', shortName: 'すいしょうのばくだん', baseAttack: 9,
+      icon: '🔮', unlockCost: 200, materialId: 'crystal_shard', materialCost: 3,
+      pose: 'throw', family: 'miss', specialName: 'すいしょうのきらめき',
+      specialDescription: '3コンボごとに ついかダメージ、まちがえても きらめく'
+    }),
+    Object.freeze({
+      id: 'magma_launcher', name: 'マグマランチャー', shortName: 'ようがんのほう', baseAttack: 11,
+      icon: '🌋', unlockCost: 300, materialId: 'lava_crystal', materialCost: 3,
+      pose: 'gun', family: 'stable', specialName: 'マグマショット',
+      specialDescription: 'いつでも おもい ようがんの いちげき'
     })
   ]);
 
@@ -251,6 +305,7 @@
     DIFFICULTY_MULTIPLIER,
     ENEMIES,
     WEAPONS,
+    MATERIALS,
     RARITY_MULTIPLIER,
     RARITY_LABELS,
     FORGE_RARITY_WEIGHTS,
@@ -262,6 +317,8 @@
     areaById,
     areaNodeTemplate,
     enemyById(id) { return ENEMIES.find((enemy) => enemy.id === id) || ENEMIES[0]; },
-    weaponById(id) { return WEAPONS.find((weapon) => weapon.id === id) || WEAPONS[0]; }
+    weaponById(id) { return WEAPONS.find((weapon) => weapon.id === id) || WEAPONS[0]; },
+    materialById(id) { return MATERIALS.find((material) => material.id === id) || null; },
+    materialForArea(areaId) { return MATERIALS.find((material) => material.areaId === areaId) || null; }
   };
 });

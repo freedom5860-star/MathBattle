@@ -9,7 +9,7 @@
   'use strict';
 
   const STORAGE_KEY = 'comboForgeSaveV1';
-  const SAVE_VERSION = 5;
+  const SAVE_VERSION = 6;
   const MAX_PROFILES = 4;
   const LEGACY_LEVEL_THRESHOLDS = [0, 30, 70, 120, 180];
 
@@ -342,11 +342,14 @@
       collection[weapon.id] = defaultCollectionEntry();
       unlockedWeapons[weapon.id] = weapon.unlockCost === 0;
     });
+    const materials = {};
+    Data.MATERIALS.forEach((material) => { materials[material.id] = 0; });
     return {
       id: createId(),
       color,
       coins: 0,
       stones: 0,
+      materials,
       equippedWeaponId: 'flame_sword',
       unlockedWeapons,
       collection,
@@ -431,11 +434,17 @@
     const totalClears = Data.AREAS.reduce((sum, area) => sum + areaRecords[area.id].clears, 0);
     const totalBest = Data.AREAS.reduce((best, area) => Math.max(best, areaRecords[area.id].bestStars), 0);
 
+    const rawMaterials = value.materials && typeof value.materials === 'object' ? value.materials : {};
+    const materials = {};
+    Data.MATERIALS.forEach((material) => {
+      materials[material.id] = safeNumber(rawMaterials[material.id], 0, 0, 999999);
+    });
     return {
       id: typeof value.id === 'string' && value.id ? value.id : base.id,
       color: base.color,
       coins: safeNumber(value.coins, 0, 0, 999999),
       stones: safeNumber(value.stones, 0, 0, 999999),
+      materials,
       equippedWeaponId,
       unlockedWeapons,
       collection,
