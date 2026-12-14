@@ -270,17 +270,24 @@
     const adventureStep = current.adventure
       ? Math.min((current.adventure.history ? current.adventure.history.length : 0) + 1, 5)
       : 1;
+    const collectedStars = Data.WEAPONS.reduce((sum, weapon) => {
+      const entry = current.collection[weapon.id];
+      return sum + (entry && Array.isArray(entry.rarities) ? entry.rarities.filter(Boolean).length : 0);
+    }, 0);
+    const totalStars = Data.WEAPONS.length * 5;
 
     screens.home.innerHTML = `
       <div class="home-shell">
       <div class="home-header">
       ${titleBlock()}
-      <div class="top-bar home-top-bar">
+      <div class="home-tools">
         <span class="profile-chip">
           <span class="avatar-dot" style="background:${colorValue(current.color)}">★</span>
           ${colorLabel(current.color)}
         </span>
         ${resourceBar(current)}
+        <button id="toggle-records" class="btn home-tool-button">🏆 きろく</button>
+        <button id="toggle-settings" class="btn home-tool-button">⚙️ せってい</button>
       </div>
       </div>
       <div class="home-main">
@@ -291,18 +298,14 @@
           </div>
           <div class="adventure-main-copy">
             <h2 class="adventure-main-title" id="adventure-main-title">🌲 もりのぼうけん</h2>
-            <p class="adventure-main-desc">ぶきをえらんで、みちをえらんで、ボスのゴブリンをめざそう！<br>
-            てきをたおすと、あたらしいぶきや ごほうびが えらべるよ。</p>
+            <p class="adventure-main-desc">ぶきをえらんで、みちをえらんで、<br>ボスのゴブリンをめざそう！<br>
+            てきをたおすと、あたらしいぶきや<br>ごほうびが えらべるよ。</p>
             <button id="start-adventure" class="btn btn-adventure adventure-start-button">${current.adventure
               ? `🌲 ぼうけんの つづき（${adventureStep}／5）`
               : '🌲 ぼうけん スタート！'}</button>
-            <div class="home-actions">
-              <button id="open-upgrade" class="btn btn-gold ${forgeReady ? 'enhance-ready' : ''}">🔨 かじや${forgeReady ? '<span class="notice-dot">!</span>' : ''}</button>
-              <button id="open-zukan" class="btn btn-gold">📖 ぶきずかん</button>
-              <button id="toggle-records" class="btn">🏆 きろく</button>
-              <button id="toggle-settings" class="btn">⚙️ せってい</button>
-            </div>
-            <p class="muted small">かじやランク ${current.forgeRank}：ぼうけんのぶきこうほで ★がおおいぶきが でやすくなるよ</p>
+            <p class="home-rank-note">かじやランク ${current.forgeRank}：ぼうけんのぶきこうほで ★がおおいぶきが でやすくなるよ</p>
+            <div class="home-route-preview" aria-hidden="true"><span>🏁</span><i></i><span>🟢</span><i></i><span>🎁</span><i></i><span>🌙</span><i></i><span>👹</span></div>
+            <p class="home-route-note">みちをえらんで ボスをめざそう</p>
           </div>
           <div id="records-panel" class="home-popover" hidden>
             <h3>きろく</h3>
@@ -332,6 +335,20 @@
           </div>
         </section>
 
+        <div class="home-side">
+          <div class="home-entrances">
+            <button id="open-upgrade" class="panel home-entrance home-entrance-forge ${forgeReady ? 'enhance-ready' : ''}">
+              ${forgeReady ? '<span class="home-notice" aria-label="できることがあるよ">!</span>' : ''}
+              <span class="home-entrance-icon" aria-hidden="true">🔨</span>
+              <strong>かじや</strong>
+              <span>あたらしいぶきの かいほうと<br>かじやランクアップ</span>
+            </button>
+            <button id="open-zukan" class="panel home-entrance home-entrance-zukan">
+              <span class="home-entrance-icon" aria-hidden="true">📖</span>
+              <strong>ぶきずかん</strong>
+              <span>あつめた★ ${collectedStars}／${totalStars}<br>コレクションを みる</span>
+            </button>
+          </div>
         <section class="panel free-battle-panel" aria-labelledby="free-battle-title">
           <h2 class="section-title free-battle-title" id="free-battle-title">⚔️ フリーバトル</h2>
           <p class="muted small free-battle-note">すきな てきと ぶきで れんしゅうできるよ</p>
@@ -349,7 +366,6 @@
               </button>`;
             }).join('')}
           </div>
-          <p class="muted center small" id="enemy-description">${escapeHtml(Data.enemyById(selectedEnemyId).description)}</p>
           <div class="weapon-grid weapon-grid-4 free-weapon-grid">
             ${Data.WEAPONS.map((weapon) => {
               const unlocked = current.unlockedWeapons[weapon.id];
@@ -359,14 +375,16 @@
                 <h3>${weapon.name}</h3>
                 ${unlocked
                   ? `<p class="level-stars">${rarityStars(freeRarity)}</p>
-                     <p class="stat-line">こうげき ${Logic.weaponAttack(weapon, freeRarity)}</p>`
+                     <p class="stat-line">こうげきりょく ${Logic.weaponAttack(weapon, freeRarity)}</p>`
                   : `<p class="stat-line">🔒 コイン${weapon.unlockCost}</p>
                      <p class="level-stars">☆☆☆☆☆</p>`}
               </button>`;
             }).join('')}
           </div>
           <button id="start-battle" class="btn btn-primary free-start-button">⚔️ フリーバトル スタート</button>
+          <p class="muted center small free-battle-desc">${escapeHtml(Data.enemyById(selectedEnemyId).description)}</p>
         </section>
+        </div>
       </div>
       </div>`;
 
