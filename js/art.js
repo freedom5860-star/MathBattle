@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.2.0';
+  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.3.0';
 
   // Layered hero composition:
   //   1. weapon layer (SVG today; can be swapped for a transparent weapon image)
@@ -10,7 +10,9 @@
   // Weapon anchors are in the 1050x880 hero-composite coordinate space.
   const WEAPON_ANCHORS = Object.freeze({
     flame_sword: Object.freeze({ x: 238, y: 318, angle: -4, scale: 1.92 }),
-    thunder_hammer: Object.freeze({ x: 238, y: 318, angle: -7, scale: 1.72 })
+    thunder_hammer: Object.freeze({ x: 238, y: 318, angle: -7, scale: 1.72 }),
+    ice_lance: Object.freeze({ x: 238, y: 318, angle: 6, scale: 1.86 }),
+    star_staff: Object.freeze({ x: 238, y: 318, angle: -5, scale: 1.8 })
   });
 
   function uid(value) {
@@ -42,6 +44,12 @@
         <stop offset="0" stop-color="#e2e8f0"/><stop offset="0.38" stop-color="#94a3b8"/>
         <stop offset="0.72" stop-color="#64748b"/><stop offset="1" stop-color="#334155"/>
       </linearGradient>
+      <linearGradient id="ice-${id}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ecfeff"/><stop offset="0.45" stop-color="#67e8f9"/><stop offset="1" stop-color="#0369a1"/>
+      </linearGradient>
+      <linearGradient id="staff-${id}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#4c1d95"/><stop offset="0.5" stop-color="#8b5cf6"/><stop offset="1" stop-color="#312e81"/>
+      </linearGradient>
       <radialGradient id="weapon-glow-${id}" cx="0.5" cy="0.5" r="0.5">
         <stop offset="0" stop-color="#fef9c3" stop-opacity="0.85"/>
         <stop offset="0.55" stop-color="#facc15" stop-opacity="0.32"/>
@@ -50,8 +58,8 @@
     </defs>`;
   }
 
-  function flameSwordGroup(level, enhancement, id) {
-    const evolved = level >= 5;
+  function flameSwordGroup(rarity, enhancement, id) {
+    const evolved = rarity >= 4;
     return `
       <g class="weapon-art flame-weapon">
         ${evolved ? `<circle cx="0" cy="-76" r="78" fill="url(#weapon-glow-${id})"/>` : ''}
@@ -72,8 +80,8 @@
       </g>`;
   }
 
-  function thunderHammerGroup(level, enhancement, id) {
-    const evolved = level >= 5;
+  function thunderHammerGroup(rarity, enhancement, id) {
+    const evolved = rarity >= 4;
     return `
       <g class="weapon-art thunder-weapon">
         ${evolved ? `<circle cx="0" cy="-86" r="82" fill="url(#weapon-glow-${id})"/>` : ''}
@@ -94,32 +102,78 @@
       </g>`;
   }
 
-  function weaponGroup(weaponId, level, enhancement, id) {
-    return weaponId === 'thunder_hammer'
-      ? thunderHammerGroup(level || 1, enhancement || 0, id)
-      : flameSwordGroup(level || 1, enhancement || 0, id);
+
+  function iceLanceGroup(rarity, id) {
+    const evolved = rarity >= 4;
+    return `
+      <g class="weapon-art ice-weapon">
+        ${evolved ? `<circle cx="0" cy="-92" r="80" fill="url(#weapon-glow-${id})"/>` : ''}
+        <path d="M-34 -58 L-58 -118 L-24 -96 L-30 -150 L-4 -104 L8 -166 L16 -100 L42 -142 L30 -88 L58 -108 L34 -52 Z" fill="#a5f3fc" opacity="0.85"/>
+        <rect x="-6" y="-72" width="13" height="124" rx="6" fill="url(#staff-${id})" stroke="#1e1b4b" stroke-width="3"/>
+        <path d="M-5 -44 L7 -36 M-5 -18 L7 -10 M-5 8 L7 16 M-5 34 L7 42" stroke="#a5f3fc" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M0 -178 L24 -104 L10 -58 L0 -44 L-12 -58 L-24 -104 Z" fill="url(#ice-${id})" stroke="#075985" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M0 -164 L0 -58 M0 -120 L16 -102 M0 -120 L-16 -102" stroke="#ecfeff" stroke-width="4" stroke-linecap="round"/>
+        <path d="M-34 -56 L34 -56 L24 -38 L-24 -38 Z" fill="url(#gold-${id})" stroke="#78350f" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="0" cy="-47" r="7" fill="#22d3ee" stroke="#075985" stroke-width="3"/>
+        <path d="M-44 -132 l5 12 12 2 -10 8 3 12 -10 -7 -10 7 3 -12 -10 -8 12 -2Z M40 -158 l4 10 10 2 -8 7 2 10 -8 -6 -8 6 2 -10 -8 -7 10 -2Z" fill="#ecfeff" stroke="#38bdf8" stroke-width="2"/>
+        <circle cx="1" cy="58" r="9" fill="url(#ice-${id})" stroke="#075985" stroke-width="3"/>
+        ${rarity > 1 ? stars(rarity, -((rarity - 1) * 9), 80, 18, 7, '#67e8f9') : ''}
+      </g>`;
+  }
+
+  function starStaffGroup(rarity, id) {
+    const evolved = rarity >= 4;
+    return `
+      <g class="weapon-art star-weapon">
+        ${evolved ? `<circle cx="0" cy="-104" r="84" fill="url(#weapon-glow-${id})"/>` : ''}
+        <rect x="-7" y="-62" width="15" height="116" rx="7" fill="url(#staff-${id})" stroke="#2e1065" stroke-width="3"/>
+        <path d="M-6 -34 L8 -26 M-6 -8 L8 0 M-6 18 L8 26 M-6 42 L8 50" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M-42 -72 C-58 -116 -34 -152 0 -164 C34 -152 58 -116 42 -72 C28 -92 14 -100 0 -100 C-14 -100 -28 -92 -42 -72Z" fill="none" stroke="url(#gold-${id})" stroke-width="11" stroke-linecap="round"/>
+        <path d="M0 -176 L13 -140 L51 -138 L21 -114 L31 -78 L0 -98 L-31 -78 L-21 -114 L-51 -138 L-13 -140 Z" fill="url(#gold-${id})" stroke="#92400e" stroke-width="4" stroke-linejoin="round"/>
+        <circle cx="0" cy="-122" r="11" fill="#fef9c3" stroke="#d97706" stroke-width="3"/>
+        <circle cx="-3" cy="-126" r="3.5" fill="#fff"/>
+        <path d="M-56 -150 l4 11 11 2 -9 7 3 11 -9 -7 -9 7 3 -11 -9 -7 11 -2Z M48 -92 l3 9 9 2 -7 6 2 9 -7 -5 -7 5 2 -9 -7 -6 9 -2Z" fill="#fde047" stroke="#d97706" stroke-width="2"/>
+        <circle cx="1" cy="60" r="9" fill="url(#gold-${id})" stroke="#78350f" stroke-width="3"/>
+        ${rarity > 1 ? stars(rarity, -((rarity - 1) * 9), 82, 18, 7, '#fde047') : ''}
+      </g>`;
+  }
+
+  const WEAPON_NAMES = {
+    flame_sword: 'フレイムソード',
+    thunder_hammer: 'サンダーハンマー',
+    ice_lance: 'こおりのランス',
+    star_staff: 'ほしのスタッフ'
+  };
+
+  function weaponGroup(weaponId, rarity, id) {
+    const starsCount = Math.min(5, Math.max(1, Math.floor(rarity) || 1));
+    if (weaponId === 'thunder_hammer') return thunderHammerGroup(starsCount, starsCount - 1, id);
+    if (weaponId === 'ice_lance') return iceLanceGroup(starsCount, id);
+    if (weaponId === 'star_staff') return starStaffGroup(starsCount, id);
+    return flameSwordGroup(starsCount, starsCount - 1, id);
   }
 
   function weaponSVG(weaponId, options) {
     const opts = options || {};
     const id = uid(opts.uid || weaponId || 'weapon');
-    return `<svg viewBox="-105 -190 210 285" role="img" aria-label="${weaponId === 'thunder_hammer' ? 'サンダーハンマー' : 'フレイムソード'}">${weaponDefs(id)}${weaponGroup(weaponId, opts.level, opts.enhancement, id)}</svg>`;
+    const rarity = Math.min(5, Math.max(1, Math.floor(opts.rarity) || 1));
+    const scale = 0.92 + rarity * 0.045;
+    return `<svg viewBox="-105 -190 210 285" role="img" aria-label="${WEAPON_NAMES[weaponId] || 'ぶき'} ほし${rarity}"><g transform="translate(0 ${-190 + 190 * scale}) scale(${scale})">${weaponDefs(id)}${weaponGroup(weaponId, rarity, id)}</g></svg>`;
   }
 
   function heroArt(weaponId, options) {
     const opts = options || {};
-    const level = opts.level || 1;
-    const enhancement = opts.enhancement || 0;
+    const rarity = Math.min(5, Math.max(1, Math.floor(opts.rarity) || 1));
     const id = uid(opts.uid || 'hero');
-    const evolved = level >= 5;
+    const evolved = rarity >= 4;
     const anchor = WEAPON_ANCHORS[weaponId] || WEAPON_ANCHORS.flame_sword;
-    const weaponName = weaponId === 'thunder_hammer' ? 'サンダーハンマー' : 'フレイムソード';
+    const weaponName = WEAPON_NAMES[weaponId] || 'ぶき';
     return `
     <div class="hero-composite${evolved ? ' hero-evolved' : ''}" role="img" aria-label="赤いスカーフと星の鎧を身につけ、${weaponName}を持った主人公">
       <svg class="hero-layer hero-weapon-layer" viewBox="0 0 1050 880" aria-hidden="true" focusable="false">
         ${weaponDefs(id)}
-        <g transform="translate(${anchor.x} ${anchor.y}) rotate(${anchor.angle}) scale(${anchor.scale})">
-          ${weaponGroup(weaponId, level, enhancement, id)}
+        <g transform="translate(${anchor.x} ${anchor.y}) rotate(${anchor.angle}) scale(${anchor.scale * (0.94 + rarity * 0.035)})">
+          ${weaponGroup(weaponId, rarity, id)}
         </g>
       </svg>
       <img class="hero-layer hero-image-layer" src="${HERO_IMAGE_SRC}" alt="" aria-hidden="true" draggable="false">
@@ -129,7 +183,7 @@
           <ellipse cx="560" cy="438" rx="392" ry="382" fill="#facc15" opacity="0.08"/>
           ${stars(3, 452, 54, 92, 17, '#fde047')}
         ` : ''}
-        ${enhancement ? stars(enhancement, 150, 470, 34, 12, '#fde047') : ''}
+        ${rarity > 1 ? stars(rarity, 130, 470, 34, 12, '#fde047') : ''}
       </svg>
     </div>`;
   }

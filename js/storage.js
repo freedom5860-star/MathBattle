@@ -9,8 +9,9 @@
   'use strict';
 
   const STORAGE_KEY = 'comboForgeSaveV1';
-  const SAVE_VERSION = 2;
+  const SAVE_VERSION = 3;
   const MAX_PROFILES = 4;
+  const LEGACY_LEVEL_THRESHOLDS = [0, 30, 70, 120, 180];
 
   function safeNumber(value, fallback, min, max) {
     const number = Number(value);
@@ -22,30 +23,69 @@
     return 'p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
 
-  function defaultWeaponState() {
-    return { exp: 0, enhancement: 0 };
+  function defaultCollectionEntry() {
+    return { used: 0, bestRarity: 0, clears: 0 };
   }
 
-  function sanitizeWeaponState(value) {
+  function sanitizeCollectionEntry(value) {
     const source = value && typeof value === 'object' ? value : {};
     return {
-      exp: safeNumber(source.exp, 0, 0, 999999),
-      enhancement: safeNumber(source.enhancement, 0, 0, 3)
+      used: safeNumber(source.used, 0, 0, 999999),
+      bestRarity: safeNumber(source.bestRarity, 0, 0, 5),
+      clears: safeNumber(source.clears, 0, 0, 999999)
     };
   }
 
+  function legacyLevel(exp) {
+    let level = 1;
+    LEGACY_LEVEL_THRESHOLDS.forEach((threshold, index) => {
+      if (exp >= threshold) level = index + 1;
+    });
+    return level;
+  }
+
   const ADVENTURE_NODE_TYPES = ['enemy', 'strong', 'treasure', 'rest', 'boss'];
-  const ADVENTURE_BUFF_IDS = ['attack', 'startCombo', 'shield', 'special', 'treasure'];
+  const ITEM_IDS = Data.ADVENTURE_ITEMS.map((item) => item.id);
 
   function sanitizeAdventureNode(value, step, slot) {
     const source = value && typeof value === 'object' ? value : {};
     const type = ADVENTURE_NODE_TYPES.includes(source.type) ? source.type : (step >= 4 ? 'boss' : 'enemy');
     const base = Data.ADVENTURE.nodes[type];
-    // Rebuild from current constants so old or tampered saves cannot invent
-    // enemy stats; only the node type and identity survive sanitizing.
     return Object.assign({}, base, {
       id: typeof source.id === 'string' && source.id ? source.id.slice(0, 60) : `step-${step}-${slot}-${type}`
     });
+  }
+
+  function sanitizeWeaponInstance(value, fallbackId) {
+    const source = value && typeof value === 'object' ? value : {};
+    const weaponId = Data.WEAPONS.some((weapon) => weapon.id === source.weaponId)
+      ? source.weaponId
+      : (fallbackId || 'flame_sword');
+    return { weaponId, rarity: safeNumber(source.rarity, 1, 1, 5) };
+  }
+
+  function sanitizeChoice(value, currentWeapon) {
+    if (!value || typeof value !== 'object') return null;
+    if (value.kind === 'newWeapon') {
+      const instance = sanitizeWeaponInstance(value, 'thunder_hammer');
+      return { kind: 'newWeapon', weaponId: instance.weaponId, rarity: instance.rarity };
+    }
+    if (value.kind === 'rarityUp') {
+      return { kind: 'rarityUp', rarity: safeNumber(value.rarity, Math.min(5, currentWeapon.rarity + 1), 1, 5) };
+    }
+    if (value.kind === 'item') {
+      return { kind: 'item', itemId: ITEM_IDS.includes(value.itemId) ? value.itemId : 'barrier' };
+    }
+    return null;
+  }
+
+  function defaultRewardChoices(currentWeapon) {
+    const other = Data.WEAPONS.find((weapon) => weapon.id !== currentWeapon.weaponId) || Data.WEAPONS[0];
+    return [
+      { kind: 'newWeapon', weaponId: other.id, rarity: currentWeapon.rarity },
+      { kind: 'rarityUp', rarity: Math.min(5, currentWeapon.rarity + 1) },
+      { kind: 'item', itemId: 'barrier' }
+    ];
   }
 
   function sanitizeAdventure(value) {
@@ -60,47 +100,73 @@
     const bossRow = Array.isArray(rawMap[4]) ? rawMap[4] : [];
     map.push([sanitizeAdventureNode(bossRow[0] && bossRow[0].type === 'boss' ? bossRow[0] : { type: 'boss' }, 4, 0)]);
 
-    const buffsSource = value.buffs && typeof value.buffs === 'object' ? value.buffs : {};
+    // Legacy (<=0.2.0) adventures stored weaponId + temporary buffs. Convert
+    // them so an in-progress adventure survives the redesign: attack/special
+    // stacks become rarity, shield becomes barrier items.
+    const legacyBuffs = value.buffs && typeof value.buffs === 'object' ? value.buffs : null;
+    let weapon;
+    if (value.weapon && typeof value.weapon === 'object') {
+      weapon = sanitizeWeaponInstance(value.weapon, value.weaponId);
+    } else {
+      const bonus = legacyBuffs
+        ? Math.floor((safeNumber(legacyBuffs.attack, 0, 0, 99) + safeNumber(legacyBuffs.special, 0, 0, 99)) / 2)
+        : 0;
+      weapon = sanitizeWeaponInstance({ weaponId: value.weaponId, rarity: 1 + bonus }, 'flame_sword');
+    }
+    const itemsSource = value.items && typeof value.items === 'object' ? value.items : {};
+    const items = {
+      barrier: safeNumber(itemsSource.barrier, legacyBuffs ? safeNumber(legacyBuffs.shield, 0, 0, 99) : 0, 0, 99),
+      startCombo: safeNumber(itemsSource.startCombo, legacyBuffs ? safeNumber(legacyBuffs.startCombo, 0, 0, 99) : 0, 0, 99),
+      nextStartCombo: safeNumber(itemsSource.nextStartCombo, legacyBuffs ? safeNumber(legacyBuffs.nextStartCombo, 0, 0, 99) : 0, 0, 99)
+    };
+
     const totalsSource = value.totals && typeof value.totals === 'object' ? value.totals : {};
     const history = Array.isArray(value.history)
       ? value.history.filter((id) => typeof id === 'string').map((id) => id.slice(0, 60)).slice(0, 5)
       : [];
     const stepIndex = safeNumber(value.stepIndex, history.length, 0, 4);
-    const phase = ['map', 'buff', 'node'].includes(value.phase) ? value.phase : 'map';
-    let pendingBuffChoices = Array.isArray(value.pendingBuffChoices)
-      ? value.pendingBuffChoices.filter((id) => ADVENTURE_BUFF_IDS.includes(id)).slice(0, 3)
+    let phase = ['draft', 'map', 'reward', 'node'].includes(value.phase) ? value.phase : 'map';
+    if (value.phase === 'buff') phase = 'reward';
+
+    let draftCandidates = Array.isArray(value.draftCandidates)
+      ? value.draftCandidates.map((item) => sanitizeWeaponInstance(item)).slice(0, 3)
       : [];
-    if (phase === 'buff' && pendingBuffChoices.length < 3) {
-      // A corrupt pending choice must not soft-lock the adventure.
-      pendingBuffChoices = ADVENTURE_BUFF_IDS.filter((id) => !pendingBuffChoices.includes(id))
-        .slice(0, 3 - pendingBuffChoices.length).concat(pendingBuffChoices);
+    if (phase === 'draft' && draftCandidates.length < 3) {
+      draftCandidates = [
+        { weaponId: 'flame_sword', rarity: 1 },
+        { weaponId: 'thunder_hammer', rarity: 1 },
+        { weaponId: 'flame_sword', rarity: 2 }
+      ];
     }
+    let pendingChoices = Array.isArray(value.pendingChoices)
+      ? value.pendingChoices.map((choice) => sanitizeChoice(choice, weapon)).filter(Boolean).slice(0, 3)
+      : [];
+    if (phase === 'reward' && pendingChoices.length < 3) {
+      pendingChoices = defaultRewardChoices(weapon);
+    }
+    const usedWeaponIds = Array.isArray(value.usedWeaponIds)
+      ? value.usedWeaponIds.filter((id) => Data.WEAPONS.some((weaponItem) => weaponItem.id === id)).slice(0, 20)
+      : [weapon.weaponId];
     const last = value.lastNodeResult && typeof value.lastNodeResult === 'object' ? value.lastNodeResult : null;
     return {
       areaId: 'forest',
-      weaponId: Data.WEAPONS.some((weapon) => weapon.id === value.weaponId) ? value.weaponId : 'flame_sword',
+      weapon,
+      usedWeaponIds,
       map,
       stepIndex,
       history,
       phase,
-      pendingBuffChoices,
+      draftCandidates,
+      pendingChoices,
       lastNodeResult: last ? {
         type: ADVENTURE_NODE_TYPES.includes(last.type) ? last.type : 'treasure',
         title: String(last.title || '').slice(0, 60),
-        message: String(last.message || '').slice(0, 160)
+        message: String(last.message || '').slice(0, 200)
       } : null,
-      buffs: {
-        attack: safeNumber(buffsSource.attack, 0, 0, 99),
-        startCombo: safeNumber(buffsSource.startCombo, 0, 0, 99),
-        shield: safeNumber(buffsSource.shield, 0, 0, 99),
-        special: safeNumber(buffsSource.special, 0, 0, 99),
-        treasure: safeNumber(buffsSource.treasure, 0, 0, 99),
-        nextStartCombo: safeNumber(buffsSource.nextStartCombo, 0, 0, 99)
-      },
+      items,
       totals: {
         coins: safeNumber(totalsSource.coins, 0, 0, 999999),
         stones: safeNumber(totalsSource.stones, 0, 0, 999999),
-        exp: safeNumber(totalsSource.exp, 0, 0, 999999),
         battles: safeNumber(totalsSource.battles, 0, 0, 999),
         wins: safeNumber(totalsSource.wins, 0, 0, 999)
       },
@@ -108,24 +174,27 @@
       correct: safeNumber(value.correct, 0, 0, 999999),
       maxCombo: safeNumber(value.maxCombo, 0, 0, 999999),
       reachedTenCombo: value.reachedTenCombo === true,
-      startExp: safeNumber(value.startExp, 0, 0, 999999),
       bestComboBefore: safeNumber(value.bestComboBefore, 0, 0, 999999)
     };
   }
 
-  function createProfile(name, colorId) {
+  function createProfile(colorId) {
     const color = Data.PROFILE_COLORS.some((item) => item.id === colorId) ? colorId : 'blue';
+    const collection = {};
+    const unlockedWeapons = {};
+    Data.WEAPONS.forEach((weapon) => {
+      collection[weapon.id] = defaultCollectionEntry();
+      unlockedWeapons[weapon.id] = weapon.unlockCost === 0;
+    });
     return {
       id: createId(),
-      name: String(name || 'ゆうしゃ').trim().slice(0, 8) || 'ゆうしゃ',
       color,
       coins: 0,
       stones: 0,
       equippedWeaponId: 'flame_sword',
-      weapons: {
-        flame_sword: defaultWeaponState(),
-        thunder_hammer: defaultWeaponState()
-      },
+      unlockedWeapons,
+      collection,
+      forgeRank: 1,
       unlocked: { slime: true, goblin: false, golem: false },
       records: {
         bestCombo: 0,
@@ -143,26 +212,53 @@
 
   function sanitizeProfile(value) {
     if (!value || typeof value !== 'object') return null;
-    const base = createProfile(value.name, value.color);
-    const weapons = value.weapons && typeof value.weapons === 'object' ? value.weapons : {};
+    const base = createProfile(value.color);
     const unlocked = value.unlocked && typeof value.unlocked === 'object' ? value.unlocked : {};
     const records = value.records && typeof value.records === 'object' ? value.records : {};
     const stageBest = records.stageBest && typeof records.stageBest === 'object' ? records.stageBest : {};
     const settings = value.settings && typeof value.settings === 'object' ? value.settings : {};
 
+    // Permanent collection: new fields win; legacy weapon level/enhancement
+    // converts into collection records and forge rank so nothing is wasted.
+    const collection = {};
+    const unlockedWeapons = {};
+    const rawCollection = value.collection && typeof value.collection === 'object' ? value.collection : {};
+    const rawUnlockedWeapons = value.unlockedWeapons && typeof value.unlockedWeapons === 'object' ? value.unlockedWeapons : {};
+    const legacyWeapons = value.weapons && typeof value.weapons === 'object' ? value.weapons : {};
+    let legacyGrowth = 0;
+    Data.WEAPONS.forEach((weapon) => {
+      const entry = sanitizeCollectionEntry(rawCollection[weapon.id]);
+      const legacy = legacyWeapons[weapon.id] && typeof legacyWeapons[weapon.id] === 'object'
+        ? legacyWeapons[weapon.id]
+        : null;
+      if (legacy) {
+        const exp = safeNumber(legacy.exp, 0, 0, 999999);
+        const enhancement = safeNumber(legacy.enhancement, 0, 0, 3);
+        const level = legacyLevel(exp);
+        legacyGrowth += (level - 1) + enhancement;
+        if (exp > 0 && entry.used === 0) entry.used = 1;
+        entry.bestRarity = Math.max(entry.bestRarity, Math.min(5, Math.max(level, enhancement + 1)));
+        if (exp === 0 && enhancement === 0 && entry.bestRarity === 1) entry.bestRarity = 0;
+      }
+      collection[weapon.id] = entry;
+      unlockedWeapons[weapon.id] = weapon.unlockCost === 0 || rawUnlockedWeapons[weapon.id] === true;
+    });
+    const legacyForgeRank = 1 + Math.floor(legacyGrowth / 3);
+    const forgeRank = safeNumber(value.forgeRank, legacyForgeRank, 1, 5);
+    const equippedWeaponId = Data.WEAPONS.some((weapon) => weapon.id === value.equippedWeaponId)
+      && unlockedWeapons[value.equippedWeaponId]
+      ? value.equippedWeaponId
+      : 'flame_sword';
+
     return {
       id: typeof value.id === 'string' && value.id ? value.id : base.id,
-      name: String(value.name || base.name).trim().slice(0, 8) || base.name,
       color: base.color,
       coins: safeNumber(value.coins, 0, 0, 999999),
       stones: safeNumber(value.stones, 0, 0, 999999),
-      equippedWeaponId: Data.WEAPONS.some((weapon) => weapon.id === value.equippedWeaponId)
-        ? value.equippedWeaponId
-        : 'flame_sword',
-      weapons: {
-        flame_sword: sanitizeWeaponState(weapons.flame_sword),
-        thunder_hammer: sanitizeWeaponState(weapons.thunder_hammer)
-      },
+      equippedWeaponId,
+      unlockedWeapons,
+      collection,
+      forgeRank: Math.max(forgeRank, Math.min(5, legacyForgeRank)),
       unlocked: {
         slime: true,
         goblin: unlocked.goblin === true,
@@ -197,11 +293,18 @@
     if (!value || typeof value !== 'object') return defaultSave();
     const rawProfiles = Array.isArray(value.profiles) ? value.profiles : [];
     const seen = new Set();
+    const usedColors = new Set();
     const profiles = [];
     for (const raw of rawProfiles) {
       const profile = sanitizeProfile(raw);
       if (!profile || seen.has(profile.id)) continue;
+      // Profiles are identified by color only, so colors must be unique.
+      if (usedColors.has(profile.color)) {
+        const free = Data.PROFILE_COLORS.find((color) => !usedColors.has(color.id));
+        if (free) profile.color = free.id;
+      }
       seen.add(profile.id);
+      usedColors.add(profile.color);
       profiles.push(profile);
       if (profiles.length >= MAX_PROFILES) break;
     }

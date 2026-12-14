@@ -97,61 +97,38 @@
     return Math.max(Math.floor(combo), 1);
   }
 
-  function levelForExp(exp) {
-    const safeExp = Math.max(0, Math.floor(Number(exp) || 0));
-    let level = 1;
-    Data.LEVEL_THRESHOLDS.forEach((threshold, index) => {
-      if (safeExp >= threshold) level = index + 1;
-    });
-    return level;
+  function clampRarity(rarity) {
+    return clamp(Math.floor(Number(rarity) || 1), 1, 5);
   }
 
-  function expProgress(exp) {
-    const safeExp = Math.max(0, Math.floor(Number(exp) || 0));
-    const level = levelForExp(safeExp);
-    const currentThreshold = Data.LEVEL_THRESHOLDS[level - 1];
-    const nextThreshold = level >= Data.LEVEL_THRESHOLDS.length
-      ? null
-      : Data.LEVEL_THRESHOLDS[level];
-    if (nextThreshold === null) {
-      return { level, exp: safeExp, currentThreshold, nextThreshold, remaining: 0, ratio: 1 };
-    }
-    return {
-      level,
-      exp: safeExp,
-      currentThreshold,
-      nextThreshold,
-      remaining: nextThreshold - safeExp,
-      ratio: clamp((safeExp - currentThreshold) / (nextThreshold - currentThreshold), 0, 1)
-    };
+  function rarityMultiplier(rarity) {
+    return Data.RARITY_MULTIPLIER[clampRarity(rarity) - 1];
   }
 
-  function effectiveAttack(weapon, weaponState) {
-    const state = weaponState || {};
-    const level = levelForExp(state.exp || 0);
-    const enhancement = clamp(Math.floor(state.enhancement || 0), 0, 3);
-    return weapon.baseAttack +
-      Data.LEVEL_ATTACK_BONUS[level - 1] +
-      Data.ENHANCEMENT_ATTACK_BONUS[enhancement];
+  // Displayed attack value: base attack scaled by rarity, rounded so a
+  // star-up always shows a visibly larger number.
+  function weaponAttack(weapon, rarity) {
+    return Math.round(weapon.baseAttack * rarityMultiplier(rarity));
   }
 
   function calculateDamage(options) {
     const weapon = options.weapon;
-    const weaponState = options.weaponState || {};
     const combo = Math.max(1, Math.floor(options.combo || 1));
     const difficulty = options.difficulty || 'EASY';
-    const level = levelForExp(weaponState.exp || 0);
-    const buffs = options.buffs || {};
-    const attack = effectiveAttack(weapon, weaponState) + Math.max(0, Math.floor(buffs.attack || 0)) * 2;
-    const specialStacks = Math.max(0, Math.floor(buffs.special || 0));
+    const multiplier = rarityMultiplier(options.rarity || 1);
+    const attack = weapon.baseAttack * multiplier;
     let damage;
 
     if (weapon.id === 'flame_sword') {
-      const burst = (level >= 4 ? 15 : 10) + specialStacks * 10;
-      damage = combo * attack + Math.floor(combo / 5) * burst;
+      // Base values keep the confirmed 10-combo damage at 120 for rarity 1:
+      // combo * 10 + floor(combo / 5) * 10.
+      damage = combo * attack + Math.floor(combo / 5) * 10 * multiplier;
     } else if (weapon.id === 'thunder_hammer') {
-      const multiplier = combo >= 10 ? (level >= 4 ? 1.7 : 1.5) + specialStacks * 0.2 : 1;
-      damage = Math.ceil(combo * attack * multiplier);
+      damage = combo * attack * (combo >= 10 ? 1.5 : 1);
+    } else if (weapon.id === 'ice_lance') {
+      damage = combo * attack + Math.floor(combo / 3) * 8 * multiplier;
+    } else if (weapon.id === 'star_staff') {
+      damage = combo * attack + combo * 4 * multiplier;
     } else {
       damage = combo * attack;
     }
@@ -160,28 +137,76 @@
     return Math.max(1, Math.floor(damage * difficultyMultiplier));
   }
 
-  function calculateExpReward(options) {
-    const breakdown = [{ label: 'バトルに さんか', exp: 5 }];
-    if (options.victory) breakdown.push({ label: 'てきを たおした', exp: 15 });
-    if (options.reachedTenCombo) breakdown.push({ label: '10コンボ たっせい', exp: 5 });
-    if (options.newBestCombo) breakdown.push({ label: 'じこベスト こうしん', exp: 5 });
-    return {
-      total: breakdown.reduce((sum, item) => sum + item.exp, 0),
-      breakdown
-    };
+  function rollRarity(forgeRank, rng, bonus) {
+    const random = typeof rng === 'function' ? rng : Math.random;
+    const rank = clamp(Math.floor(Number(forgeRank) || 1), 1, 5);
+    const weights = Data.FORGE_RARITY_WEIGHTS[rank - 1];
+    const rolled = weightedPick(
+      weights.map((weight, index) => ({ value: index + 1, weight })).filter((item) => item.weight > 0),
+      random
+    );
+    return clampRarity(rolled + Math.max(0, Math.floor(bonus || 0)));
   }
 
-  function enhancementCost(currentEnhancement) {
-    const stage = Math.floor(currentEnhancement || 0);
-    if (stage < 0 || stage >= Data.ENHANCEMENT_COSTS.length) return null;
-    return Data.ENHANCEMENT_COSTS[stage];
+  function unlockedWeaponIds(profile) {
+    const unlocked = profile && profile.unlockedWeapons ? profile.unlockedWeapons : {};
+    const ids = Data.WEAPONS.filter((weapon) => unlocked[weapon.id]).map((weapon) => weapon.id);
+    return ids.length ? ids : ['flame_sword', 'thunder_hammer'];
   }
 
-  function canEnhance(profile, weaponId) {
-    const state = profile && profile.weapons ? profile.weapons[weaponId] : null;
-    if (!state) return false;
-    const cost = enhancementCost(state.enhancement);
-    return Boolean(cost && profile.coins >= cost.coins && profile.stones >= cost.stones);
+  // Adventure draft: three random candidates (type + rarity) from the
+  // unlocked pool. Candidates never repeat the exact same type and rarity.
+  function draftCandidates(profile, rng) {
+    const random = typeof rng === 'function' ? rng : Math.random;
+    const pool = unlockedWeaponIds(profile);
+    const forgeRank = profile && profile.forgeRank ? profile.forgeRank : 1;
+    const candidates = [];
+    let guard = 0;
+    while (candidates.length < 3 && guard < 200) {
+      guard += 1;
+      const weaponId = pool[Math.floor(random() * pool.length)];
+      const rarity = rollRarity(forgeRank, random);
+      if (candidates.some((item) => item.weaponId === weaponId && item.rarity === rarity)) continue;
+      candidates.push({ weaponId, rarity });
+    }
+    while (candidates.length < 3) {
+      candidates.push({ weaponId: pool[candidates.length % pool.length], rarity: 1 });
+    }
+    return candidates;
+  }
+
+  // Reward after defeating an enemy: switch weapon / raise rarity / item.
+  // Strong enemies roll a better new weapon (rarity at least the current one).
+  function rewardChoices(currentWeapon, profile, strong, rng) {
+    const random = typeof rng === 'function' ? rng : Math.random;
+    const pool = unlockedWeaponIds(profile);
+    const forgeRank = profile && profile.forgeRank ? profile.forgeRank : 1;
+    const currentRarity = clampRarity(currentWeapon && currentWeapon.rarity);
+    let newWeaponId = pool[Math.floor(random() * pool.length)];
+    if (pool.length > 1 && newWeaponId === (currentWeapon && currentWeapon.weaponId) && random() < 0.7) {
+      const others = pool.filter((id) => id !== newWeaponId);
+      newWeaponId = others[Math.floor(random() * others.length)];
+    }
+    let newRarity = rollRarity(forgeRank, random, strong ? 1 : 0);
+    if (strong) newRarity = Math.max(newRarity, currentRarity);
+    const item = Data.ADVENTURE_ITEMS[Math.floor(random() * Data.ADVENTURE_ITEMS.length)];
+    return [
+      { kind: 'newWeapon', weaponId: newWeaponId, rarity: newRarity },
+      { kind: 'rarityUp', rarity: clampRarity(currentRarity + 1) },
+      { kind: 'item', itemId: item.id }
+    ];
+  }
+
+  function forgeRankCost(forgeRank) {
+    const rank = clamp(Math.floor(Number(forgeRank) || 1), 1, 5);
+    return Data.FORGE_RANK_COSTS[rank] || null;
+  }
+
+  // Free battle uses a standard rarity derived from the forge rank, so the
+  // permanent bonus is visible without any per-weapon grinding.
+  function standardRarity(forgeRank) {
+    const rank = clamp(Math.floor(Number(forgeRank) || 1), 1, 5);
+    return [1, 2, 2, 3, 3][rank - 1];
   }
 
   function scoreForBattle(options) {
@@ -224,11 +249,6 @@
     return map;
   }
 
-  function adventureBuffChoices(rng) {
-    const random = typeof rng === 'function' ? rng : Math.random;
-    return shuffle(Data.ADVENTURE_BUFFS.map((buff) => buff.id), random).slice(0, 3);
-  }
-
   function adventureStars(misses) {
     const count = Math.max(0, Math.floor(misses || 0));
     if (count <= 1) return 3;
@@ -236,8 +256,8 @@
     return 1;
   }
 
-  function emptyAdventureBuffs() {
-    return { attack: 0, startCombo: 0, shield: 0, special: 0, treasure: 0, nextStartCombo: 0 };
+  function emptyAdventureItems() {
+    return { barrier: 0, startCombo: 0, nextStartCombo: 0 };
   }
 
   return {
@@ -246,18 +266,20 @@
     makeChoices,
     attackComboForMiss,
     attackComboForTimeUp,
-    levelForExp,
-    expProgress,
-    effectiveAttack,
+    clampRarity,
+    rarityMultiplier,
+    weaponAttack,
     calculateDamage,
-    calculateExpReward,
-    enhancementCost,
-    canEnhance,
+    rollRarity,
+    unlockedWeaponIds,
+    draftCandidates,
+    rewardChoices,
+    forgeRankCost,
+    standardRarity,
     scoreForBattle,
     stoneReward,
     generateAdventureMap,
-    adventureBuffChoices,
     adventureStars,
-    emptyAdventureBuffs
+    emptyAdventureItems
   };
 });

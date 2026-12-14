@@ -993,3 +993,184 @@ body.no-animation .ember { display: none; }
 .adventure-map-head .badge { color: var(--ink); }
 .adventure-result-hero .result-actions .btn { white-space: nowrap; }
 .enemy-card:disabled { opacity: 1; }
+
+/* ===== 0.3.0: weapon draft, rarity, collection, map path ===== */
+.color-choice { display: grid; justify-items: center; gap: 4px; }
+.color-choice small { font-weight: 800; color: var(--ink-soft); }
+.color-choice.color-used { opacity: .45; }
+.color-choice.color-used span { filter: grayscale(.7); }
+.weapon-grid-4 { grid-template-columns: repeat(4, 1fr); }
+.weapon-card.weapon-locked .weapon-art-box { filter: grayscale(.85) brightness(.75); }
+.weapon-card:disabled { opacity: 1; }
+.rarity-stars { color: #d97706; letter-spacing: .08em; font-weight: 1000; }
+.draft-weapon-art { height: 104px; display: grid; place-items: center; }
+.draft-weapon-art svg { height: 104px; width: auto; max-width: 100%; }
+.buff-card.rarity-3 { border-color: #38bdf8; background: linear-gradient(180deg, #f0f9ff, #bae6fd); }
+.buff-card.rarity-4 { border-color: #a78bfa; background: linear-gradient(180deg, #f5f3ff, #ddd6fe); box-shadow: 0 0 24px rgba(139,92,246,.45); }
+.buff-card.rarity-5 { border-color: #f59e0b; background: linear-gradient(180deg, #fffbeb, #fde68a); box-shadow: 0 0 32px rgba(245,158,11,.65); }
+.collection-list { list-style: none; padding-left: 0; }
+.forge-rank-stars { font-size: 1.6rem; margin: 2px 0; }
+
+/* Map path */
+.adventure-map-wrap { position: relative; }
+.adventure-path { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.path-mobile { display: none; }
+.path-line { stroke: rgba(187,247,208,.4); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 2 7; }
+.path-line.chosen-path { stroke: #4ade80; stroke-width: 7; stroke-dasharray: none; filter: drop-shadow(0 0 6px rgba(74,222,128,.8)); }
+.path-line.next-path { stroke: #facc15; stroke-width: 7; stroke-dasharray: 10 7; filter: drop-shadow(0 0 8px rgba(250,204,21,.85)); }
+.adventure-map { position: relative; z-index: 1; }
+.adventure-step { background: rgba(5,46,22,.34); }
+.adventure-step.current-step { background: rgba(250,204,21,.2); }
+.adventure-node-reward {
+  padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e;
+  font-size: .74rem; font-weight: 1000; line-height: 1.4;
+}
+.adventure-node.strong .adventure-node-reward { background: #facc15; color: #713f12; }
+.adventure-continue-btn { min-height: 64px; padding: 16px 30px; font-size: 1.3rem; white-space: nowrap; }
+
+/* Battle: weapon chip, barrier, new weapon effects */
+.battle-weapon-chip {
+  position: absolute; left: 8px; top: 46px; z-index: 3; padding: 6px 11px; border-radius: 999px;
+  background: rgba(23,37,84,.88); color: #fde047; font-weight: 900; font-size: .88rem;
+  border: 2px solid rgba(253,224,71,.7);
+}
+.adventure-battle-chip { top: 88px; }
+.hero-barrier {
+  position: absolute; inset: 2% 6% 0 12%; z-index: 4; pointer-events: none; border-radius: 50%;
+  border: 5px solid rgba(103,232,249,.95);
+  background: radial-gradient(ellipse at center, rgba(103,232,249,.08), rgba(56,189,248,.28) 78%, rgba(14,165,233,.5));
+  box-shadow: 0 0 26px rgba(56,189,248,.85), inset 0 0 26px rgba(103,232,249,.55);
+  animation: barrier-pulse 1.6s ease-in-out infinite;
+}
+.hero-barrier[hidden] { display: none; }
+@keyframes barrier-pulse { 50% { transform: scale(1.035); opacity: .86; } }
+.ice-effect .effect-core {
+  inset: 4% 20%;
+  background: linear-gradient(180deg, #ecfeff, #67e8f9 55%, #0284c7);
+  clip-path: polygon(50% 0, 66% 34%, 92% 22%, 74% 52%, 98% 66%, 68% 76%, 56% 100%, 40% 80%, 12% 92%, 26% 62%, 2% 48%, 30% 38%, 24% 12%, 42% 30%);
+  filter: drop-shadow(0 0 12px rgba(56,189,248,.9));
+  animation: flame-flicker .5s ease-in-out infinite alternate;
+}
+.ice-effect .effect-arc {
+  inset: 16% 8%; border: 4px solid rgba(165,243,252,.9); border-left-color: transparent;
+  border-radius: 50%; transform: rotate(-16deg);
+  filter: drop-shadow(0 0 8px rgba(56,189,248,.9));
+  animation: thunder-arc .6s ease-in-out infinite alternate;
+}
+.ice-effect .arc-b { inset: 28% 2%; transform: rotate(22deg); opacity: .7; }
+.ice-effect .arc-c { inset: 6% 22%; transform: rotate(64deg); opacity: .5; }
+.star-effect .effect-core {
+  inset: 6% 12%;
+  background: radial-gradient(circle, #fff7cc 0 16%, #fde047 42%, rgba(245,158,11,.75) 68%, transparent 76%);
+  clip-path: polygon(50% 0, 62% 34%, 98% 36%, 70% 58%, 80% 94%, 50% 72%, 20% 94%, 30% 58%, 2% 36%, 38% 34%);
+  filter: drop-shadow(0 0 14px rgba(250,204,21,.95));
+  animation: thunder-zap .55s ease-in-out infinite alternate;
+}
+.star-effect .effect-arc {
+  inset: 0 2%; border: 4px dashed rgba(253,224,71,.9); border-radius: 50%;
+  filter: drop-shadow(0 0 8px rgba(250,204,21,.85));
+  animation: star-ring 3.2s linear infinite;
+}
+.star-effect .arc-b { inset: 14% -4%; opacity: .65; animation-direction: reverse; }
+.star-effect .arc-c { inset: -4% 16%; opacity: .45; }
+@keyframes star-ring { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+.ice-particle {
+  background: linear-gradient(180deg, #ecfeff, #38bdf8);
+  clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
+  filter: drop-shadow(0 0 7px rgba(56,189,248,.95));
+}
+.star-particle {
+  background: radial-gradient(circle, #fff7cc, #facc15 70%);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 8px rgba(250,204,21,.95));
+}
+.attack-stars::before {
+  content: "⭐"; position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 8rem; filter: drop-shadow(0 0 26px rgba(250,204,21,.95));
+  animation: lightning .6s ease both;
+}
+
+@media (min-width: 900px) {
+  .weapon-panel .weapon-grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .upgrade-weapon-grid.weapon-grid-4 { grid-template-columns: repeat(4, 1fr); }
+  .draft-card .draft-weapon-art { height: 92px; }
+  .draft-card .draft-weapon-art svg { height: 92px; }
+  .adventure-node-result { grid-template-columns: auto 1fr auto; }
+}
+@media (max-width: 899px) {
+  .weapon-grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .path-desktop { display: none; }
+  .path-mobile { display: block; }
+  .adventure-node-result { text-align: center; }
+  .adventure-continue-btn { width: 100%; }
+  .draft-weapon-art { height: 84px; }
+  .draft-weapon-art svg { height: 84px; }
+  .battle-weapon-chip { top: 44px; font-size: .8rem; }
+  .adventure-battle-chip { top: 82px; }
+}
+
+/* 0.3.0 compact fixes so locked costs and the full map stay visible */
+.collection-list { grid-template-columns: 1fr; gap: 6px; }
+@media (min-width: 900px) {
+  .weapon-panel .weapon-card { padding: 6px 4px; }
+  .weapon-panel .weapon-card .weapon-art-box { height: 76px; }
+  .weapon-panel .weapon-card .weapon-art-box svg { height: 76px; }
+  .weapon-panel .weapon-card h3 { font-size: .95rem; }
+  .weapon-panel .weapon-card .muted { font-size: .82rem; }
+  .adventure-node { padding: 6px 4px; gap: 2px; }
+  .adventure-node-art { width: 58px; height: 44px; }
+  .adventure-node-art svg { max-height: 44px; }
+  .adventure-node-icon { font-size: 2rem; }
+  .adventure-node strong { font-size: .92rem; }
+  .draft-card .draft-weapon-art { height: 76px; }
+  .draft-card .draft-weapon-art svg { height: 76px; }
+}
+@media (max-width: 899px) {
+  .adventure-hero-panel .hero-art { max-height: 118px; overflow: hidden; }
+  .adventure-hero-panel .hero-art svg { max-height: 118px; }
+}
+
+/* 0.3.0 display fixes: collection record wrapping + draft card readability */
+.collection-list {
+  display: block;
+  grid-template-columns: none;
+  grid-template-rows: none;
+  grid-auto-flow: row;
+  padding-left: 1.25em;
+}
+.collection-list li { min-width: 0; overflow-wrap: normal; word-break: normal; }
+.draft-panel { background: linear-gradient(180deg, #ffffff, #eff6ff); }
+.draft-card {
+  background: linear-gradient(180deg, #ffffff, #fef3c7);
+  border-width: 4px;
+  color: #172554;
+  opacity: 1;
+}
+.draft-card strong { font-size: 1.25rem; }
+.draft-card .rarity-stars { font-size: 1.3rem; }
+.draft-card .small { font-size: .95rem; font-weight: 800; color: #334155; }
+.buff-card.rarity-1 { border-color: #b45309; background: linear-gradient(180deg, #ffffff, #ffedd5); }
+.buff-card.rarity-2 { border-color: #16a34a; background: linear-gradient(180deg, #ffffff, #dcfce7); }
+.buff-card.rarity-3 { background: linear-gradient(180deg, #ffffff, #bae6fd); }
+.buff-card.rarity-4 { background: linear-gradient(180deg, #ffffff, #ddd6fe); }
+.buff-card.rarity-5 { background: linear-gradient(180deg, #ffffff, #fde68a); }
+@media (min-width: 900px) {
+  .upgrade-hero { grid-template-columns: minmax(190px, .82fr) minmax(240px, 1.18fr); }
+  .upgrade-hero .hero-art { width: min(232px, 34vh); }
+  .draft-card { gap: 4px; padding: 10px 12px; }
+  .draft-card .draft-weapon-art { height: 104px; }
+  .draft-card .draft-weapon-art svg { height: 104px; }
+}
+@media (max-width: 899px) {
+  .draft-card .draft-weapon-art { height: 96px; }
+  .draft-card .draft-weapon-art svg { height: 96px; }
+}
+@media (min-width: 900px) {
+  .draft-panel { padding: 8px 16px 10px; }
+  .draft-card { gap: 2px; padding: 8px 12px; min-height: 0; }
+  .draft-card .draft-weapon-art { height: 88px; }
+  .draft-card .draft-weapon-art svg { height: 88px; }
+  .draft-card strong { font-size: 1.18rem; }
+  .draft-card .rarity-stars { font-size: 1.18rem; line-height: 1.2; }
+  .draft-card .small { font-size: .9rem; }
+}
