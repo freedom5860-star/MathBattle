@@ -9,7 +9,7 @@
   'use strict';
 
   const STORAGE_KEY = 'comboForgeSaveV1';
-  const SAVE_VERSION = 3;
+  const SAVE_VERSION = 4;
   const MAX_PROFILES = 4;
   const LEGACY_LEVEL_THRESHOLDS = [0, 30, 70, 120, 180];
 
@@ -24,15 +24,23 @@
   }
 
   function defaultCollectionEntry() {
-    return { used: 0, bestRarity: 0, clears: 0 };
+    return { used: 0, bestRarity: 0, clears: 0, rarities: [false, false, false, false, false] };
   }
 
   function sanitizeCollectionEntry(value) {
     const source = value && typeof value === 'object' ? value : {};
+    const bestRarity = safeNumber(source.bestRarity, 0, 0, 5);
+    const rawRarities = Array.isArray(source.rarities) ? source.rarities : null;
+    // Older saves only recorded the best rarity; reaching it implies the
+    // lower slots were obtained on the way, so fill those in.
+    const rarities = [0, 1, 2, 3, 4].map((index) =>
+      rawRarities ? rawRarities[index] === true : index < bestRarity);
+    if (bestRarity > 0) rarities[bestRarity - 1] = true;
     return {
       used: safeNumber(source.used, 0, 0, 999999),
-      bestRarity: safeNumber(source.bestRarity, 0, 0, 5),
-      clears: safeNumber(source.clears, 0, 0, 999999)
+      bestRarity,
+      clears: safeNumber(source.clears, 0, 0, 999999),
+      rarities
     };
   }
 
@@ -47,13 +55,79 @@
   const ADVENTURE_NODE_TYPES = ['enemy', 'strong', 'treasure', 'rest', 'boss'];
   const ITEM_IDS = Data.ADVENTURE_ITEMS.map((item) => item.id);
 
-  function sanitizeAdventureNode(value, step, slot) {
+  function sanitizeAdventureNode(value, layer, slot, count) {
     const source = value && typeof value === 'object' ? value : {};
-    const type = ADVENTURE_NODE_TYPES.includes(source.type) ? source.type : (step >= 4 ? 'boss' : 'enemy');
+    const type = ADVENTURE_NODE_TYPES.includes(source.type) ? source.type : (layer >= 4 ? 'boss' : 'enemy');
     const base = Data.ADVENTURE.nodes[type];
+    const pos = source.pos && typeof source.pos === 'object' ? source.pos : {};
+    const fallbackPos = { x: 50, y: 50, mx: 50, my: 50 };
     return Object.assign({}, base, {
-      id: typeof source.id === 'string' && source.id ? source.id.slice(0, 60) : `step-${step}-${slot}-${type}`
+      id: typeof source.id === 'string' && source.id ? source.id.slice(0, 60) : `node-${layer}-${slot}-${type}`,
+      layer,
+      slot,
+      next: Array.isArray(source.next)
+        ? source.next.filter((id) => typeof id === 'string').map((id) => id.slice(0, 60)).slice(0, 3)
+        : [],
+      pos: {
+        x: safeNumber(pos.x, fallbackPos.x, 0, 100),
+        y: safeNumber(pos.y, fallbackPos.y, 0, 100),
+        mx: safeNumber(pos.mx, fallbackPos.mx, 0, 100),
+        my: safeNumber(pos.my, fallbackPos.my, 0, 100)
+      }
     });
+  }
+
+  // Positions are recomputed from layer/slot so corrupt or legacy maps
+  // still render on the terrain.
+  function layoutAdventureMap(map) {
+    const desktopX = [11, 29, 47, 65, 88];
+    const mobileY = [9, 28, 47, 66, 89];
+    map.forEach((layerNodes, layer) => {
+      const count = layerNodes.length;
+      const spread = count === 1 ? [50] : count === 2 ? [27, 73] : [16, 50, 84];
+      layerNodes.forEach((node, slot) => {
+        node.layer = layer;
+        node.slot = slot;
+        node.pos = { x: desktopX[layer], y: spread[slot], mx: spread[slot], my: mobileY[layer] };
+      });
+    });
+    return map;
+  }
+
+  // Repair edges so every node can reach the boss and nothing is stranded.
+  // Legacy (<=0.3.0) maps were rows of two choices with no edges; they get
+  // a restricted graph, with the already-walked history kept connected.
+  function repairAdventureEdges(map, history) {
+    const byId = new Map();
+    map.flat().forEach((node) => byId.set(node.id, node));
+    for (let layer = 0; layer < map.length - 1; layer += 1) {
+      const from = map[layer];
+      const to = map[layer + 1];
+      const toIds = new Set(to.map((node) => node.id));
+      from.forEach((node) => {
+        node.next = [...new Set(node.next.filter((id) => toIds.has(id)))].slice(0, 2);
+      });
+      // Keep the walked route connected.
+      const walkedFrom = from.find((node) => history.includes(node.id));
+      const walkedTo = to.find((node) => history.includes(node.id));
+      if (walkedFrom && walkedTo && !walkedFrom.next.includes(walkedTo.id)) {
+        walkedFrom.next = [walkedTo.id, ...walkedFrom.next].slice(0, 2);
+      }
+      // No dead ends.
+      from.forEach((node, slot) => {
+        if (!node.next.length) node.next = [to[Math.min(slot, to.length - 1)].id];
+      });
+      // No orphans: every next-layer node needs an incoming edge.
+      to.forEach((child, slot) => {
+        if (!from.some((node) => node.next.includes(child.id))) {
+          const parent = from[Math.min(slot, from.length - 1)];
+          if (parent.next.length < 2) parent.next.push(child.id);
+          else parent.next[1] = child.id;
+        }
+      });
+    }
+    map[map.length - 1].forEach((node) => { node.next = []; });
+    return map;
   }
 
   function sanitizeWeaponInstance(value, fallbackId) {
@@ -74,7 +148,7 @@
       return { kind: 'rarityUp', rarity: safeNumber(value.rarity, Math.min(5, currentWeapon.rarity + 1), 1, 5) };
     }
     if (value.kind === 'item') {
-      return { kind: 'item', itemId: ITEM_IDS.includes(value.itemId) ? value.itemId : 'barrier' };
+      return { kind: 'item', itemId: ITEM_IDS.includes(value.itemId) ? value.itemId : 'hintGlasses' };
     }
     return null;
   }
@@ -84,7 +158,7 @@
     return [
       { kind: 'newWeapon', weaponId: other.id, rarity: currentWeapon.rarity },
       { kind: 'rarityUp', rarity: Math.min(5, currentWeapon.rarity + 1) },
-      { kind: 'item', itemId: 'barrier' }
+      { kind: 'item', itemId: 'hintGlasses' }
     ];
   }
 
@@ -92,17 +166,29 @@
     if (!value || typeof value !== 'object') return null;
     if (value.areaId !== 'forest') return null;
     const rawMap = Array.isArray(value.map) ? value.map : [];
+    // New maps are layers of 2-3-2-3 nodes plus the boss; legacy maps were
+    // four rows of two. Keep whichever shape was saved (1-3 nodes a layer)
+    // and repair the edges into a graph either way.
     const map = [];
-    for (let step = 0; step < 4; step += 1) {
-      const row = Array.isArray(rawMap[step]) ? rawMap[step] : [];
-      map.push([0, 1].map((slot) => sanitizeAdventureNode(row[slot], step, slot)));
+    for (let layer = 0; layer < 4; layer += 1) {
+      const row = Array.isArray(rawMap[layer]) ? rawMap[layer].slice(0, 3) : [];
+      const count = Math.max(2, row.length);
+      map.push(Array.from({ length: count }, (_, slot) =>
+        sanitizeAdventureNode(row[slot], layer, slot, count)));
     }
     const bossRow = Array.isArray(rawMap[4]) ? rawMap[4] : [];
-    map.push([sanitizeAdventureNode(bossRow[0] && bossRow[0].type === 'boss' ? bossRow[0] : { type: 'boss' }, 4, 0)]);
+    map.push([sanitizeAdventureNode(bossRow[0] && bossRow[0].type === 'boss' ? bossRow[0] : { type: 'boss' }, 4, 0, 1)]);
+    // Node ids must be unique for edges/history to make sense.
+    const seenIds = new Set();
+    map.flat().forEach((node) => {
+      if (seenIds.has(node.id)) node.id = `node-${node.layer}-${node.slot}-${node.type}`;
+      seenIds.add(node.id);
+    });
+    layoutAdventureMap(map);
 
     // Legacy (<=0.2.0) adventures stored weaponId + temporary buffs. Convert
     // them so an in-progress adventure survives the redesign: attack/special
-    // stacks become rarity, shield becomes barrier items.
+    // stacks become rarity, shield/barrier becomes hint glasses.
     const legacyBuffs = value.buffs && typeof value.buffs === 'object' ? value.buffs : null;
     let weapon;
     if (value.weapon && typeof value.weapon === 'object') {
@@ -115,7 +201,11 @@
     }
     const itemsSource = value.items && typeof value.items === 'object' ? value.items : {};
     const items = {
-      barrier: safeNumber(itemsSource.barrier, legacyBuffs ? safeNumber(legacyBuffs.shield, 0, 0, 99) : 0, 0, 99),
+      // Barrier was replaced by hint glasses in 0.3.1; convert old counts.
+      hintGlasses: safeNumber(
+        itemsSource.hintGlasses,
+        safeNumber(itemsSource.barrier, legacyBuffs ? safeNumber(legacyBuffs.shield, 0, 0, 99) : 0, 0, 99),
+        0, 99),
       startCombo: safeNumber(itemsSource.startCombo, legacyBuffs ? safeNumber(legacyBuffs.startCombo, 0, 0, 99) : 0, 0, 99),
       nextStartCombo: safeNumber(itemsSource.nextStartCombo, legacyBuffs ? safeNumber(legacyBuffs.nextStartCombo, 0, 0, 99) : 0, 0, 99)
     };
@@ -124,18 +214,27 @@
     const history = Array.isArray(value.history)
       ? value.history.filter((id) => typeof id === 'string').map((id) => id.slice(0, 60)).slice(0, 5)
       : [];
-    const stepIndex = safeNumber(value.stepIndex, history.length, 0, 4);
+    repairAdventureEdges(map, history);
+    const nodeIds = new Set(map.flat().map((node) => node.id));
+    const cleanHistory = history.filter((id) => nodeIds.has(id));
+    const currentNode = map.flat().find((node) => node.id === value.currentNodeId)
+      || map.flat().find((node) => node.id === cleanHistory[cleanHistory.length - 1])
+      || null;
+    const currentNodeId = currentNode ? currentNode.id : null;
+    const stepIndex = currentNode ? Math.min(4, currentNode.layer + 1) : 0;
     let phase = ['draft', 'map', 'reward', 'node'].includes(value.phase) ? value.phase : 'map';
     if (value.phase === 'buff') phase = 'reward';
 
     let draftCandidates = Array.isArray(value.draftCandidates)
       ? value.draftCandidates.map((item) => sanitizeWeaponInstance(item)).slice(0, 3)
       : [];
-    if (phase === 'draft' && draftCandidates.length < 3) {
+    // Draft candidates never repeat a weapon type.
+    draftCandidates = draftCandidates.filter((item, index) =>
+      draftCandidates.findIndex((other) => other.weaponId === item.weaponId) === index);
+    if (phase === 'draft' && !draftCandidates.length) {
       draftCandidates = [
         { weaponId: 'flame_sword', rarity: 1 },
-        { weaponId: 'thunder_hammer', rarity: 1 },
-        { weaponId: 'flame_sword', rarity: 2 }
+        { weaponId: 'thunder_hammer', rarity: 1 }
       ];
     }
     let pendingChoices = Array.isArray(value.pendingChoices)
@@ -154,7 +253,8 @@
       usedWeaponIds,
       map,
       stepIndex,
-      history,
+      history: cleanHistory,
+      currentNodeId,
       phase,
       draftCandidates,
       pendingChoices,
@@ -239,6 +339,7 @@
         if (exp > 0 && entry.used === 0) entry.used = 1;
         entry.bestRarity = Math.max(entry.bestRarity, Math.min(5, Math.max(level, enhancement + 1)));
         if (exp === 0 && enhancement === 0 && entry.bestRarity === 1) entry.bestRarity = 0;
+        entry.rarities = entry.rarities.map((owned, index) => owned || index < entry.bestRarity);
       }
       collection[weapon.id] = entry;
       unlockedWeapons[weapon.id] = weapon.unlockCost === 0 || rawUnlockedWeapons[weapon.id] === true;

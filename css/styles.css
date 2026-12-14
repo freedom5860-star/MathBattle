@@ -1174,3 +1174,298 @@ body.no-animation .ember { display: none; }
   .draft-card .rarity-stars { font-size: 1.18rem; line-height: 1.2; }
   .draft-card .small { font-size: .9rem; }
 }
+
+/* ===== 0.3.1: adventure-first home, node-graph map, draft stage ===== */
+/* Resources are flat labels; only real buttons look pressable. */
+.resource-pill {
+  background: rgba(255,255,255,.16);
+  border: 2px dashed rgba(255,255,255,.45);
+  box-shadow: none;
+  color: #fff;
+  cursor: default;
+}
+.home-top-bar .resource-pill, .upgrade-top-bar .resource-pill {
+  background: rgba(15,23,42,.55);
+}
+.adventure-header .resource-pill { color: #ecfdf5; }
+.btn-header-action, .btn-header-quit {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 0;
+  line-height: 1.25; border-radius: 16px;
+}
+.btn-header-action {
+  color: #172554; background: linear-gradient(180deg, #ffffff, #dbeafe);
+  border: 3px solid #60a5fa; box-shadow: 0 5px 0 #1d4ed8, 0 10px 22px rgba(2,8,30,.35);
+}
+.btn-header-quit {
+  color: #991b1b; background: linear-gradient(180deg, #fff1f2, #fecdd3);
+  border: 3px solid #f43f5e; box-shadow: 0 5px 0 #881337, 0 10px 22px rgba(2,8,30,.35);
+}
+.btn-sub { font-size: .68rem; font-weight: 800; opacity: .85; }
+
+/* Home: adventure is the main act, free battle is secondary. */
+.home-main { display: grid; gap: 12px; min-height: 0; }
+.adventure-main-panel {
+  position: relative;
+  display: grid; grid-template-columns: minmax(200px, .9fr) minmax(0, 1.1fr);
+  gap: 14px; align-items: center;
+  background:
+    radial-gradient(circle at 18% 8%, rgba(253,224,71,.5), transparent 38%),
+    linear-gradient(135deg, #ecfdf5, #bbf7d0 45%, #dbeafe);
+  border-color: rgba(74,222,128,.8);
+}
+.adventure-main-hero { text-align: center; }
+.adventure-main-title { margin: 0 0 6px; font-size: clamp(1.7rem, 4vw, 2.5rem); color: #14532d; }
+.adventure-main-desc { margin: 0 0 14px; font-weight: 800; line-height: 1.65; color: #1e3a2f; }
+.adventure-start-button {
+  width: 100%; padding: 20px 14px; font-size: clamp(1.35rem, 3.4vw, 1.9rem);
+  border-radius: 24px; margin-bottom: 12px;
+}
+.adventure-main-copy .home-actions { margin-top: 0; }
+.free-battle-panel { padding: 12px 14px; }
+.free-battle-title { margin: 0; font-size: 1.15rem; }
+.free-battle-note { margin: 2px 0 8px; }
+.free-enemy-grid { gap: 8px; }
+.free-enemy-grid .enemy-card { padding: 6px 4px; border-radius: 16px; }
+.free-enemy-grid .enemy-art { height: 54px; }
+.free-enemy-grid .enemy-art svg { max-height: 54px; }
+.free-enemy-grid h3 { font-size: .92rem; }
+.free-weapon-grid { gap: 8px; margin-top: 8px; }
+.free-weapon-grid .weapon-card { padding: 6px 4px; border-radius: 16px; }
+.free-weapon-grid .weapon-art-box { height: 56px; }
+.free-weapon-grid .weapon-art-box svg { height: 56px; }
+.free-weapon-grid h3 { font-size: .85rem; }
+.free-weapon-grid .level-stars { font-size: .82rem; min-height: 0; }
+.free-weapon-grid .stat-line { font-size: .82rem; }
+.free-start-button { width: 100%; margin-top: 10px; padding: 13px; font-size: 1.12rem; }
+.adventure-main-panel .home-popover { right: 12px; bottom: calc(100% + 10px); }
+
+/* Draft owns the stage. */
+.draft-shell { grid-template-rows: auto minmax(0, 1fr); }
+.draft-stage {
+  align-self: center; width: min(980px, 100%); margin: 0 auto;
+  padding: clamp(18px, 4vh, 40px) clamp(16px, 4vw, 44px);
+}
+.draft-kicker { margin: 0; font-weight: 1000; color: #15803d; letter-spacing: .06em; }
+.draft-title { font-size: clamp(1.7rem, 4.6vw, 2.6rem); margin: 6px 0; }
+.draft-grid-2 { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; }
+.draft-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.draft-stage .draft-card { min-height: 240px; justify-content: center; }
+.draft-stage .draft-weapon-art { height: 128px; }
+.draft-stage .draft-weapon-art svg { height: 128px; }
+
+/* Node-graph terrain map. */
+.adventure-terrain {
+  position: relative; height: 460px; margin-top: 10px; border-radius: 22px;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(253,224,71,.35), transparent 26%),
+    radial-gradient(circle at 86% 82%, rgba(56,189,248,.3), transparent 30%),
+    linear-gradient(160deg, rgba(20,83,45,.95), rgba(6,60,35,.97) 55%, rgba(10,40,70,.97));
+  border: 2px solid rgba(134,239,172,.5);
+  overflow: hidden;
+}
+.adventure-terrain::before {
+  content: "🌲 🌲    🌳      🌲     🌳  🌲       🌳    🌲";
+  position: absolute; left: 8px; right: 8px; bottom: 4px;
+  font-size: 1.15rem; letter-spacing: .6em; opacity: .55; pointer-events: none; white-space: nowrap;
+}
+.map-node, .map-start-marker, .map-hero-pin {
+  position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%);
+}
+.map-start-marker { font-size: 1.5rem; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); z-index: 2; }
+.map-hero-pin {
+  z-index: 5; font-size: 1.35rem; pointer-events: none;
+  transform: translate(-50%, -190%);
+  filter: drop-shadow(0 0 8px rgba(250,204,21,.95));
+  animation: hero-pin-bounce 1.1s ease-in-out infinite;
+}
+@keyframes hero-pin-bounce { 50% { transform: translate(-50%, -215%); } }
+.map-node {
+  z-index: 3; width: 122px; padding: 0; border: 0; background: transparent;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  color: #ecfdf5; text-align: center; font-weight: 900;
+}
+.map-node-circle {
+  width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(180deg, #ffffff, #dcfce7);
+  border: 4px solid #86efac; box-shadow: 0 10px 22px rgba(2,8,30,.45);
+}
+.map-node.strong .map-node-circle { border-color: #facc15; background: linear-gradient(180deg, #fffbeb, #fde68a); }
+.map-node.treasure .map-node-circle { border-color: #f59e0b; background: linear-gradient(180deg, #fff7ed, #fed7aa); }
+.map-node.rest .map-node-circle { border-color: #93c5fd; background: linear-gradient(180deg, #eff6ff, #bfdbfe); }
+.map-node.boss .map-node-circle {
+  width: 84px; height: 84px; border-color: #f97316;
+  background: linear-gradient(180deg, #fff7ed, #fdba74);
+  box-shadow: 0 0 26px rgba(249,115,22,.65), 0 12px 26px rgba(2,8,30,.5);
+}
+.map-node-art { width: 52px; height: 46px; display: grid; place-items: center; }
+.map-node-art svg { max-height: 46px; width: auto; max-width: 100%; }
+.map-node.boss .map-node-art { width: 66px; height: 58px; }
+.map-node.boss .map-node-art svg { max-height: 58px; }
+.map-node-icon { font-size: 2rem; line-height: 1; }
+.map-node-label {
+  padding: 1px 10px; border-radius: 999px; background: rgba(5,46,22,.92);
+  border: 2px solid rgba(134,239,172,.65); font-size: .9rem; line-height: 1.35;
+}
+.map-node-desc { font-size: .72rem; color: #bbf7d0; text-shadow: 0 2px 5px rgba(0,0,0,.6); line-height: 1.3; }
+.map-node-reward {
+  padding: 1px 8px; border-radius: 999px; background: #fef3c7; color: #92400e;
+  font-size: .7rem; font-weight: 1000; line-height: 1.45;
+}
+.map-node.strong .map-node-reward { background: #facc15; color: #713f12; }
+.map-node-mark { font-size: .7rem; color: #bbf7d0; text-shadow: 0 2px 5px rgba(0,0,0,.65); }
+.map-node .go-mark { color: #fde047; }
+.map-hero-marker {
+  position: absolute; top: -16px; right: 8px; z-index: 4; font-size: 1.1rem;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
+}
+.map-node.reachable .map-node-circle {
+  border-color: #facc15;
+  box-shadow: 0 0 0 5px rgba(250,204,21,.4), 0 0 26px rgba(250,204,21,.8), 0 12px 26px rgba(2,8,30,.5);
+  animation: node-glow 1.2s ease-in-out infinite;
+}
+.map-node.reachable:hover .map-node-circle { transform: scale(1.08); }
+@keyframes node-glow { 50% { box-shadow: 0 0 0 8px rgba(250,204,21,.28), 0 0 34px rgba(250,204,21,.95), 0 12px 26px rgba(2,8,30,.5); } }
+.map-node.visited .map-node-circle { border-color: #22c55e; background: linear-gradient(180deg, #f0fdf4, #86efac); }
+.map-node.future { opacity: .82; }
+.map-node.cut-off { opacity: .34; filter: grayscale(.75); }
+.map-node:disabled { cursor: default; }
+
+/* Hint glasses fade one wrong answer. */
+.choice-btn.hint-faded { opacity: .38; filter: grayscale(.6); box-shadow: none; position: relative; }
+.choice-btn .hint-mark { position: absolute; right: 8px; top: 4px; font-size: 1rem; }
+
+/* Clear evaluation uses medals, distinct from weapon rarity stars. */
+.clear-evaluation { display: grid; justify-items: center; gap: 0; margin: 4px 0 2px; }
+.clear-evaluation-label {
+  padding: 2px 14px; border-radius: 999px; background: #172554; color: #fde047;
+  font-weight: 1000; letter-spacing: .12em; font-size: .9rem;
+}
+.clear-medals { font-size: clamp(2.2rem, 7vw, 3.2rem); line-height: 1.25; filter: drop-shadow(0 6px 12px rgba(245,158,11,.45)); }
+.clear-medals .medal-empty { opacity: .22; filter: grayscale(1); }
+
+/* Collection rarity slots. */
+.rarity-slots { display: flex; gap: 7px; margin: 8px 0 4px; flex-wrap: wrap; }
+.rarity-slot {
+  display: grid; justify-items: center; gap: 1px; width: 62px; padding: 6px 2px 4px;
+  border-radius: 16px; border: 3px solid #dbeafe; background: #fff;
+}
+.rarity-slot-art { height: 52px; display: grid; place-items: center; }
+.rarity-slot-art svg { height: 52px; width: auto; max-width: 100%; }
+.rarity-slot-stars { font-size: .72rem; color: #d97706; letter-spacing: .04em; line-height: 1.2; }
+.rarity-slot.rarity-1.owned { border-color: #b45309; background: #ffedd5; }
+.rarity-slot.rarity-2.owned { border-color: #16a34a; background: #dcfce7; }
+.rarity-slot.rarity-3.owned { border-color: #38bdf8; background: #e0f2fe; }
+.rarity-slot.rarity-4.owned { border-color: #a78bfa; background: #ede9fe; box-shadow: 0 0 14px rgba(139,92,246,.5); }
+.rarity-slot.rarity-5.owned { border-color: #f59e0b; background: #fef3c7; box-shadow: 0 0 18px rgba(245,158,11,.65); }
+.rarity-slot.not-owned { opacity: .55; }
+.rarity-slot.not-owned .rarity-slot-art { filter: grayscale(1) brightness(.55); }
+.rarity-slot.not-owned .rarity-slot-stars { color: #94a3b8; }
+
+@media (min-width: 900px) {
+  .home-shell { grid-template-rows: auto minmax(0, 1fr); }
+  .home-main { grid-template-columns: minmax(0, 1.3fr) minmax(360px, .9fr); align-items: stretch; }
+  .adventure-main-panel .hero-art { width: min(300px, 42vh); }
+  .adventure-layout { grid-template-columns: 290px minmax(0,1fr); }
+  .adventure-terrain { height: calc(100% - 86px); min-height: 400px; }
+  .adventure-shell { grid-template-rows: auto minmax(0,1fr); }
+  .draft-shell { grid-template-rows: auto minmax(0,1fr); }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .adventure-main-panel .hero-art { width: min(248px, 36vh); }
+  .adventure-start-button { padding: 15px 12px; }
+  .map-node { width: 112px; }
+  .map-node-circle { width: 58px; height: 58px; }
+  .map-node.boss .map-node-circle { width: 74px; height: 74px; }
+  .draft-stage .draft-card { min-height: 205px; }
+  .draft-stage .draft-weapon-art { height: 104px; }
+  .draft-stage .draft-weapon-art svg { height: 104px; }
+}
+@media (max-width: 899px) {
+  .adventure-main-panel { grid-template-columns: 138px minmax(0,1fr); gap: 10px; padding: 12px; }
+  .adventure-main-panel .hero-art { width: 138px; margin: 0 auto; }
+  .adventure-main-title { font-size: 1.45rem; }
+  .adventure-main-desc { font-size: .9rem; margin-bottom: 10px; }
+  .adventure-start-button { padding: 16px 8px; font-size: 1.25rem; }
+  .adventure-main-copy .home-actions { grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .adventure-main-copy .home-actions .btn { padding: 10px 4px; font-size: .88rem; }
+  .adventure-main-panel .home-popover { position: fixed; left: 10px; right: 10px; bottom: 18px; width: auto; max-height: 62dvh; overflow: auto; }
+  .draft-grid-2, .draft-grid-3 { grid-template-columns: 1fr; }
+  .draft-stage .draft-card { min-height: 0; }
+  .draft-stage .draft-weapon-art { height: 96px; }
+  .draft-stage .draft-weapon-art svg { height: 96px; }
+  .adventure-terrain { height: 640px; }
+  .map-node, .map-start-marker, .map-hero-pin { left: var(--mx); top: var(--my); }
+  .map-node { width: 108px; }
+  .map-node-circle { width: 58px; height: 58px; }
+  .map-node.boss .map-node-circle { width: 72px; height: 72px; }
+  .map-node-label { font-size: .82rem; }
+  .rarity-slot { width: 56px; }
+  .adventure-header-actions .btn { flex: 1 1 42%; }
+}
+
+/* 0.3.1 visual fixes from screenshot review */
+.adventure-start-button { white-space: nowrap; }
+.free-weapon-grid h3 { font-size: .78rem; white-space: nowrap; }
+.map-node-reward { white-space: nowrap; }
+.map-node-desc { max-width: 124px; }
+.rarity-slots { flex-wrap: nowrap; }
+.rarity-slot { width: 54px; flex: 0 0 auto; }
+.rarity-slot-art { height: 44px; }
+.rarity-slot-art svg { height: 44px; }
+@media (max-width: 899px) {
+  .adventure-hero-panel {
+    display: grid; grid-template-columns: 104px minmax(0, 1fr);
+    column-gap: 10px; align-items: center; text-align: left; padding: 10px 12px;
+  }
+  .adventure-hero-panel .hero-art { width: 104px; grid-row: span 4; margin: 0; }
+  .adventure-hero-panel .equipped-label { justify-self: start; }
+  .adventure-hero-panel .stat-line { margin: 2px 0; }
+  .adventure-buff-box { margin: 4px 0; padding: 8px 10px; }
+  .adventure-hero-panel .muted { margin: 2px 0 0; }
+  .btn-header-action, .btn-header-quit { font-size: .92rem; }
+  .adventure-start-button { font-size: 1.12rem; }
+}
+@media (max-width: 899px) {
+  .adventure-main-panel { grid-template-columns: 118px minmax(0, 1fr); }
+  .adventure-main-panel .hero-art { width: 118px; }
+  .adventure-main-title { font-size: 1.28rem; white-space: nowrap; }
+  .adventure-main-desc { font-size: .84rem; }
+  .adventure-start-button { white-space: normal; font-size: 1.05rem; line-height: 1.35; padding: 14px 6px; }
+  .adventure-main-copy .home-actions .btn { font-size: .8rem; padding: 10px 2px; white-space: nowrap; }
+  .adventure-main-hero .equipped-label { font-size: .78rem; white-space: nowrap; }
+}
+@media (max-width: 899px) {
+  .adventure-main-copy .home-actions { grid-template-columns: 1.45fr 1fr 1fr; }
+  .adventure-main-copy .home-actions .btn { min-width: 0; overflow: hidden; }
+  .adventure-terrain { height: 760px; }
+  .map-node-desc { display: none; }
+}
+@media (max-width: 899px) {
+  .adventure-main-copy .home-actions { grid-template-columns: 1fr 1fr; }
+  .adventure-main-copy .home-actions .btn:first-child { grid-column: 1 / -1; }
+}
+
+/* 0.3.1 screenshot fixes: locked enemy note + toast/map hint spacing */
+/* Locked enemies: the note sits in normal flow (where the difficulty badge
+   would be) instead of a translucent overlay, so the name and HP stay readable. */
+.enemy-card.enemy-locked { background: linear-gradient(180deg, #f8fafc, #e2e8f0); border-color: #cbd5e1; }
+.enemy-card.enemy-locked .enemy-art { filter: grayscale(.75); opacity: .72; }
+.enemy-card.enemy-locked h3 { color: #475569; }
+.lock-note {
+  display: block; margin: 2px auto; padding: 4px 6px; border-radius: 10px;
+  background: #e2e8f0; color: #334155;
+  font-size: .72rem; font-weight: 900; line-height: 1.35; white-space: nowrap;
+}
+/* Keep the map hint clear of the fixed bottom toast: shrink the terrain on
+   desktop so the hint ends above the toast zone, and reserve bottom padding
+   on mobile where the page scrolls. */
+.adventure-map-hint { margin: 8px 0 0; line-height: 1.5; }
+@media (min-width: 900px) {
+  .adventure-terrain { height: calc(100% - 152px); }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .adventure-terrain { min-height: 330px; }
+}
+@media (max-width: 899px) {
+  .adventure-layout .adventure-map-panel { padding-bottom: 88px; }
+}

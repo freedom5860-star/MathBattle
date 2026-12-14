@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const APP_VERSION = '0.3.0';
+  const APP_VERSION = '0.3.1';
 
   const DIFFICULTY_MULTIPLIER = Object.freeze({
     EASY: 1.0,
@@ -114,7 +114,7 @@
       }),
       rest: Object.freeze({
         type: 'rest', label: 'やすむ', icon: '🌙',
-        description: 'バリアと さいしょからコンボ2'
+        description: 'ヒントのめがねと さいしょからコンボ2'
       }),
       boss: Object.freeze({
         type: 'boss', label: 'ボス', icon: '👹', enemyId: 'goblin',
@@ -125,7 +125,7 @@
   });
 
   const ADVENTURE_ITEMS = Object.freeze([
-    Object.freeze({ id: 'barrier', icon: '🛡️', name: 'まもりバリア', description: 'まちがえても 1かい だいじょうぶ' }),
+    Object.freeze({ id: 'hintGlasses', icon: '👓', name: 'ヒントのめがね', description: 'つぎのたたかいで まちがいのこたえが1つ うすくなる' }),
     Object.freeze({ id: 'startCombo', icon: '🔥', name: 'コンボスター', description: 'さいしょから コンボ2！' }),
     Object.freeze({ id: 'treasure', icon: '🎁', name: 'ごほうびばこ', description: 'コイン25こと きょうかせき1こ' })
   ]);

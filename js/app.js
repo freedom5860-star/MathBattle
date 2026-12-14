@@ -230,7 +230,10 @@
     const entry = current.collection[weaponId];
     if (!entry) return;
     entry.used += 1;
-    entry.bestRarity = Math.max(entry.bestRarity, Logic.clampRarity(rarity));
+    const clamped = Logic.clampRarity(rarity);
+    entry.bestRarity = Math.max(entry.bestRarity, clamped);
+    if (!Array.isArray(entry.rarities)) entry.rarities = [false, false, false, false, false];
+    entry.rarities[clamped - 1] = true;
   }
 
   function canUnlockAny(current) {
@@ -263,6 +266,9 @@
     const equipped = Data.weaponById(current.equippedWeaponId);
     const freeRarity = Logic.standardRarity(current.forgeRank);
     const forgeReady = canUnlockAny(current) || canForgeRankUp(current);
+    const adventureStep = current.adventure
+      ? Math.min((current.adventure.history ? current.adventure.history.length : 0) + 1, 5)
+      : 1;
 
     screens.home.innerHTML = `
       <div class="home-shell">
@@ -276,67 +282,25 @@
         ${resourceBar(current)}
       </div>
       </div>
-      <div class="home-layout">
-        <section class="panel hero-panel" aria-label="しゅじんこうとフリーバトルのぶき">
-          <div class="hero-art">${Art.heroSVG(equipped.id, { rarity: freeRarity, uid: 'home-hero' })}</div>
-          <span class="equipped-label">${escapeHtml(equipped.name)} ${rarityStars(freeRarity)}</span>
-          <p class="stat-line">こうげきちから ${Logic.weaponAttack(equipped, freeRarity)}</p>
-          <p class="muted small">${escapeHtml(equipped.specialDescription)}</p>
-          <p class="small muted">かじやランク ${current.forgeRank}：フリーバトルは ほし${freeRarity}、ぼうけんのぶきこうほも よくなるよ</p>
-        </section>
-
-          <section class="panel enemy-panel" aria-labelledby="enemy-select-title">
-            <h2 class="section-title" id="enemy-select-title">たたかう てきを えらぼう</h2>
-            <div class="enemy-grid">
-              ${Data.ENEMIES.map((enemy) => {
-                const unlocked = current.unlocked[enemy.id];
-                return `
-                <button class="enemy-card ${selectedEnemyId === enemy.id ? 'selected' : ''}" data-enemy="${enemy.id}" ${unlocked ? '' : 'disabled'} aria-pressed="${selectedEnemyId === enemy.id}">
-                  <span class="enemy-art">${Art.enemySVG(enemy.id)}</span>
-                  <h3>${enemy.name}</h3>
-                  <span class="badge ${enemy.difficulty.toLowerCase()}">${enemy.difficultyLabel}</span>
-                  <p class="stat-line">HP ${enemy.maxHp}</p>
-                  ${unlocked ? '' : '<span class="lock-cover">🔒<br>まえのてきをたおすと<br>あえるよ</span>'}
-                </button>`;
-              }).join('')}
-            </div>
-            <p class="muted center" id="enemy-description">${escapeHtml(Data.enemyById(selectedEnemyId).description)}</p>
-          </section>
-
-          <section class="panel weapon-panel" aria-labelledby="weapon-select-title">
-            <h2 class="section-title" id="weapon-select-title">フリーバトルの<ruby>武器<rt>ぶき</rt></ruby></h2>
-            <div class="weapon-grid weapon-grid-4">
-              ${Data.WEAPONS.map((weapon) => {
-                const unlocked = current.unlockedWeapons[weapon.id];
-                const entry = current.collection[weapon.id];
-                return `
-                <button class="weapon-card ${current.equippedWeaponId === weapon.id ? 'selected' : ''} ${unlocked ? '' : 'weapon-locked'}" data-weapon="${weapon.id}" ${unlocked ? '' : 'disabled'} aria-pressed="${current.equippedWeaponId === weapon.id}">
-                  <span class="weapon-art-box">${Art.weaponSVG(weapon.id, { rarity: unlocked ? freeRarity : 1 })}</span>
-                  <h3>${weapon.name}</h3>
-                  ${unlocked
-                    ? `<p class="stat-line">ほし${freeRarity} ／ こうげき ${Logic.weaponAttack(weapon, freeRarity)}</p>
-                       <p class="level-stars">${rarityStars(freeRarity)}</p>`
-                    : `<p class="stat-line">🔒 コイン${weapon.unlockCost}で かいほう</p>
-                       <p class="level-stars">☆☆☆☆☆</p>`}
-                  ${entry.bestRarity ? `<p class="small muted">さいこう ${rarityStars(entry.bestRarity)}</p>` : ''}
-                </button>`;
-              }).join('')}
-            </div>
-            <p class="muted small center">ぼうけんでは、スタートのときにぶきを3つから えらぶよ。</p>
-          </section>
-      </div>
-
-        <section class="panel home-command">
-          <div class="home-start-buttons">
-            <button id="start-adventure" class="btn btn-adventure start-button">${current.adventure
-              ? `🌲 ぼうけんの つづき（${Math.min(current.adventure.stepIndex + 1, 5)}／5）`
-              : '🌲 ぼうけん スタート！'}</button>
-            <button id="start-battle" class="btn btn-primary start-button">⚔️ フリーバトル！</button>
+      <div class="home-main">
+        <section class="panel adventure-main-panel" aria-labelledby="adventure-main-title">
+          <div class="adventure-main-hero">
+            <div class="hero-art">${Art.heroSVG(equipped.id, { rarity: freeRarity, uid: 'home-hero' })}</div>
+            <span class="equipped-label">${escapeHtml(equipped.name)} ${rarityStars(freeRarity)}</span>
           </div>
-          <div class="home-actions" style="margin-top:14px">
-            <button id="open-upgrade" class="btn btn-gold ${forgeReady ? 'enhance-ready' : ''}">🔨 かじや・ずかん${forgeReady ? '<span class="notice-dot">!</span>' : ''}</button>
-            <button id="toggle-records" class="btn">🏆 きろく</button>
-            <button id="toggle-settings" class="btn">⚙️ せってい</button>
+          <div class="adventure-main-copy">
+            <h2 class="adventure-main-title" id="adventure-main-title">🌲 もりのぼうけん</h2>
+            <p class="adventure-main-desc">ぶきをえらんで、みちをえらんで、ボスのゴブリンをめざそう！<br>
+            てきをたおすと、あたらしいぶきや ごほうびが えらべるよ。</p>
+            <button id="start-adventure" class="btn btn-adventure adventure-start-button">${current.adventure
+              ? `🌲 ぼうけんの つづき（${adventureStep}／5）`
+              : '🌲 ぼうけん スタート！'}</button>
+            <div class="home-actions">
+              <button id="open-upgrade" class="btn btn-gold ${forgeReady ? 'enhance-ready' : ''}">🔨 かじや・ずかん${forgeReady ? '<span class="notice-dot">!</span>' : ''}</button>
+              <button id="toggle-records" class="btn">🏆 きろく</button>
+              <button id="toggle-settings" class="btn">⚙️ せってい</button>
+            </div>
+            <p class="muted small">かじやランク ${current.forgeRank}：ぼうけんのぶきこうほが よくなるよ</p>
           </div>
           <div id="records-panel" class="home-popover" hidden>
             <h3>きろく</h3>
@@ -346,7 +310,7 @@
               <div class="record-box"><span>バトルかいすう</span><strong>${current.records.totalBattles}</strong></div>
               <div class="record-box"><span>かったかいすう</span><strong>${current.records.totalWins}</strong></div>
               <div class="record-box"><span>もりのぼうけん クリア</span><strong>${current.records.adventureClears || 0}かい</strong></div>
-              <div class="record-box"><span>ぼうけん ベストほし</span><strong>${'★'.repeat(current.records.adventureBestStars || 0)}${'☆'.repeat(3 - (current.records.adventureBestStars || 0))}</strong></div>
+              <div class="record-box"><span>ぼうけん ベストひょうか</span><strong>${'🏅'.repeat(current.records.adventureBestStars || 0) || 'まだないよ'}</strong></div>
             </div>
           </div>
           <div id="settings-panel" class="home-popover" hidden>
@@ -365,6 +329,43 @@
             <p class="muted small" style="margin:12px 0 0;text-align:right">バージョン ${Data.APP_VERSION}</p>
           </div>
         </section>
+
+        <section class="panel free-battle-panel" aria-labelledby="free-battle-title">
+          <h2 class="section-title free-battle-title" id="free-battle-title">⚔️ フリーバトル</h2>
+          <p class="muted small free-battle-note">すきな てきと ぶきで れんしゅうできるよ</p>
+          <div class="enemy-grid free-enemy-grid">
+            ${Data.ENEMIES.map((enemy) => {
+              const unlocked = current.unlocked[enemy.id];
+              return `
+              <button class="enemy-card ${selectedEnemyId === enemy.id ? 'selected' : ''} ${unlocked ? '' : 'enemy-locked'}" data-enemy="${enemy.id}" ${unlocked ? '' : 'disabled'} aria-pressed="${selectedEnemyId === enemy.id}">
+                <span class="enemy-art">${Art.enemySVG(enemy.id)}</span>
+                <h3>${enemy.name}</h3>
+                ${unlocked
+                  ? `<span class="badge ${enemy.difficulty.toLowerCase()}">${enemy.difficultyLabel}</span>`
+                  : '<span class="lock-note">🔒 まえのてきを<br>たおすと あえるよ</span>'}
+                <p class="stat-line">HP ${enemy.maxHp}</p>
+              </button>`;
+            }).join('')}
+          </div>
+          <p class="muted center small" id="enemy-description">${escapeHtml(Data.enemyById(selectedEnemyId).description)}</p>
+          <div class="weapon-grid weapon-grid-4 free-weapon-grid">
+            ${Data.WEAPONS.map((weapon) => {
+              const unlocked = current.unlockedWeapons[weapon.id];
+              return `
+              <button class="weapon-card ${current.equippedWeaponId === weapon.id ? 'selected' : ''} ${unlocked ? '' : 'weapon-locked'}" data-weapon="${weapon.id}" ${unlocked ? '' : 'disabled'} aria-pressed="${current.equippedWeaponId === weapon.id}">
+                <span class="weapon-art-box">${Art.weaponSVG(weapon.id, { rarity: unlocked ? freeRarity : 1 })}</span>
+                <h3>${weapon.name}</h3>
+                ${unlocked
+                  ? `<p class="level-stars">${rarityStars(freeRarity)}</p>
+                     <p class="stat-line">こうげき ${Logic.weaponAttack(weapon, freeRarity)}</p>`
+                  : `<p class="stat-line">🔒 コイン${weapon.unlockCost}</p>
+                     <p class="level-stars">☆☆☆☆☆</p>`}
+              </button>`;
+            }).join('')}
+          </div>
+          <button id="start-battle" class="btn btn-primary free-start-button">⚔️ フリーバトル スタート</button>
+        </section>
+      </div>
       </div>`;
 
     screens.home.querySelectorAll('[data-enemy]').forEach((button) => {
@@ -395,18 +396,23 @@
       upgradeWeaponId = current.equippedWeaponId;
       renderUpgrade();
     });
+    const recordsPanel = document.getElementById('records-panel');
+    const settingsPanel = document.getElementById('settings-panel');
     document.getElementById('toggle-records').addEventListener('click', () => {
-      const panel = document.getElementById('records-panel');
-      const other = document.getElementById('settings-panel');
-      panel.hidden = !panel.hidden;
-      if (!panel.hidden) other.hidden = true;
+      recordsPanel.hidden = !recordsPanel.hidden;
+      if (!recordsPanel.hidden) settingsPanel.hidden = true;
     });
     document.getElementById('toggle-settings').addEventListener('click', () => {
-      const panel = document.getElementById('settings-panel');
-      const other = document.getElementById('records-panel');
-      panel.hidden = !panel.hidden;
-      if (!panel.hidden) other.hidden = true;
+      settingsPanel.hidden = !settingsPanel.hidden;
+      if (!settingsPanel.hidden) recordsPanel.hidden = true;
     });
+    // Clicking anywhere outside an open popover (and its toggle) closes it.
+    screens.home.onclick = (event) => {
+      if (recordsPanel.hidden && settingsPanel.hidden) return;
+      if (event.target.closest('#records-panel, #settings-panel, #toggle-records, #toggle-settings')) return;
+      recordsPanel.hidden = true;
+      settingsPanel.hidden = true;
+    };
     document.getElementById('setting-sound').addEventListener('change', (event) => {
       current.settings.sound = event.target.checked;
       persist(); applySettings();
@@ -427,7 +433,7 @@
   function adventureItemSummary(adventure) {
     const items = adventure.items;
     const parts = [];
-    if (items.barrier) parts.push(`🛡️ バリア ${items.barrier}こ（まちがえても だいじょうぶ）`);
+    if (items.hintGlasses) parts.push(`👓 ヒントのめがね ${items.hintGlasses}こ（つぎのたたかいで まちがいのこたえが1つ うすくなる）`);
     if (items.startCombo) parts.push(`🔥 さいしょから コンボ${items.startCombo * 2}！`);
     if (items.nextStartCombo) parts.push(`🌙 つぎは さいしょから コンボ${items.nextStartCombo}！`);
     return parts.length ? parts.join(' ／ ') : 'まだアイテムはないよ。てきをたおすと えらべるよ。';
@@ -444,6 +450,7 @@
         map: Logic.generateAdventureMap(Math.random),
         stepIndex: 0,
         history: [],
+        currentNodeId: null,
         phase: 'draft',
         draftCandidates: Logic.draftCandidates(current, Math.random),
         pendingChoices: [],
@@ -480,80 +487,89 @@
 
   function nodeRewardText(node) {
     if (node.type === 'enemy') return `🪙${node.coins}`;
-    if (node.type === 'strong') return `🪙${node.coins} 💎${node.stones} ⭐ごほうび おおきい`;
+    if (node.type === 'strong') return `🪙${node.coins} 💎${node.stones} ⭐ごほうび大`;
     if (node.type === 'treasure') return '🎁 アイテム＋🪙10 💎1';
-    if (node.type === 'rest') return '🛡️ バリア＋コンボ2';
+    if (node.type === 'rest') return '👓＋コンボ2';
     if (node.type === 'boss') return `🪙${node.coins} 💎${node.stones}`;
     return '';
   }
 
-  function adventureNodeCard(node, step, slot, adventure) {
-    const isCurrent = step === adventure.stepIndex && adventure.phase === 'map';
-    const isChosen = adventure.history.includes(node.id);
-    const isPast = step < adventure.stepIndex;
-    const stateClass = isCurrent ? 'current' : isChosen ? 'chosen' : isPast ? 'skipped' : 'future';
-    const enemyArt = node.enemyId
-      ? `<span class="adventure-node-art ${node.type}">${Art.enemySVG(node.enemyId)}</span>`
-      : `<span class="adventure-node-icon" aria-hidden="true">${node.icon}</span>`;
+  // One round map node. Reachable nodes glow, visited nodes turn green,
+  // and nodes the chosen route has cut off are dimmed.
+  function adventureMapNode(node, adventure, reachableNow, reachableEver) {
+    const visited = adventure.history.includes(node.id);
+    const isCurrent = adventure.currentNodeId === node.id;
+    const canGo = adventure.phase === 'map' && reachableNow.has(node.id);
+    const cutOff = !visited && !reachableEver.has(node.id);
+    const stateClass = canGo ? 'reachable' : visited ? 'visited' : cutOff ? 'cut-off' : 'future';
+    const art = node.enemyId
+      ? `<span class="map-node-art">${Art.enemySVG(node.enemyId)}</span>`
+      : `<span class="map-node-icon" aria-hidden="true">${node.icon}</span>`;
     return `
-      <button class="adventure-node ${node.type} ${stateClass}" data-adventure-node="${step}:${slot}"
-        ${isCurrent ? '' : 'disabled'} aria-label="${escapeHtml(node.label)} ${escapeHtml(node.description)} ごほうび ${escapeHtml(nodeRewardText(node))}">
-        ${enemyArt}
-        <strong>${escapeHtml(node.label)}</strong>
-        <span class="adventure-node-desc">${escapeHtml(node.description)}</span>
-        <span class="adventure-node-reward">${escapeHtml(nodeRewardText(node))}</span>
-        ${isChosen ? '<span class="adventure-node-mark">✓ すすんだ</span>' : ''}
-        ${isCurrent ? '<span class="adventure-node-mark current-mark">ここへ すすめるよ</span>' : ''}
+      <button class="map-node ${node.type} ${stateClass}" data-adventure-node="${node.id}"
+        style="--x:${node.pos.x}%;--y:${node.pos.y}%;--mx:${node.pos.mx}%;--my:${node.pos.my}%"
+        ${canGo ? '' : 'disabled'}
+        aria-label="${escapeHtml(node.label)} ${escapeHtml(node.description)} ごほうび ${escapeHtml(nodeRewardText(node))}${canGo ? ' ここへすすめる' : ''}">
+        ${isCurrent ? '<span class="map-hero-marker" aria-hidden="true">🧭</span>' : ''}
+        <span class="map-node-circle">${art}</span>
+        <span class="map-node-label">${escapeHtml(node.label)}</span>
+        <span class="map-node-desc">${escapeHtml(node.description)}</span>
+        <span class="map-node-reward">${escapeHtml(nodeRewardText(node))}</span>
+        ${visited ? '<span class="map-node-mark">✓ すすんだ</span>' : ''}
+        ${canGo ? '<span class="map-node-mark go-mark">ここへ すすめるよ</span>' : ''}
+        ${cutOff ? '<span class="map-node-mark">このみちは いけない</span>' : ''}
       </button>`;
   }
 
-  // Winding path lines behind the node cards. Desktop runs left-to-right,
-  // mobile top-to-bottom; CSS shows one of the two SVGs.
-  function adventurePathSvg(adventure) {
-    const chosenSlot = (step) => {
-      const row = adventure.map[step] || [];
-      const index = row.findIndex((node) => adventure.history.includes(node.id));
-      return index >= 0 ? index : null;
-    };
-    const desktopX = [10, 30, 50, 70, 90];
-    const desktopY = [30, 72];
-    const mobileX = [38, 78];
-    const mobileY = [10, 30, 50, 70, 90];
+  function adventureMapHtml(adventure) {
+    const reachableNow = new Set(Logic.reachableNodeIds(adventure.map, adventure.currentNodeId));
+    const reachableEver = Logic.reachableFromNow(adventure.map, adventure.currentNodeId);
+    const byId = new Map(adventure.map.flat().map((node) => [node.id, node]));
+    const startPos = { x: 2.5, y: 50, mx: 50, my: 2.5 };
     let desktopLines = '';
     let mobileLines = '';
-    for (let step = 0; step < 4; step += 1) {
-      const fromSlots = step === 0 ? [0, 1] : [0, 1];
-      const toSlots = step + 1 >= 4 ? [0] : [0, 1];
-      fromSlots.forEach((from) => {
-        toSlots.forEach((to) => {
-          const isChosenPath = chosenSlot(step) === from
-            && (step + 1 >= 4 || chosenSlot(step + 1) === to);
-          const isNextPath = adventure.phase === 'map' && step === adventure.stepIndex - 1
-            && chosenSlot(step) === from;
-          const cls = isChosenPath ? 'path-line chosen-path' : isNextPath ? 'path-line next-path' : 'path-line';
-          const toY = step + 1 >= 4 ? 51 : desktopY[to];
-          const toX = step + 1 >= 4 ? 50 : mobileX[to];
-          desktopLines += `<line class="${cls}" x1="${desktopX[step]}" y1="${desktopY[from]}" x2="${desktopX[step + 1]}" y2="${toY}" vector-effect="non-scaling-stroke"/>`;
-          mobileLines += `<line class="${cls}" x1="${mobileX[from]}" y1="${mobileY[step]}" x2="${toX}" y2="${mobileY[step + 1]}" vector-effect="non-scaling-stroke"/>`;
-        });
+    const addLine = (from, to, cls) => {
+      desktopLines += `<line class="path-line ${cls}" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" vector-effect="non-scaling-stroke"/>`;
+      mobileLines += `<line class="path-line ${cls}" x1="${from.mx}" y1="${from.my}" x2="${to.mx}" y2="${to.my}" vector-effect="non-scaling-stroke"/>`;
+    };
+    // Start marker into the first layer.
+    (adventure.map[0] || []).forEach((node) => {
+      const cls = adventure.history.length
+        ? (adventure.history[0] === node.id ? 'chosen-path' : '')
+        : 'next-path';
+      addLine(startPos, node.pos, cls);
+    });
+    adventure.map.flat().forEach((node) => {
+      node.next.forEach((nextId) => {
+        const to = byId.get(nextId);
+        if (!to) return;
+        const walked = adventure.history.includes(node.id) && adventure.history.includes(nextId);
+        const isNext = adventure.phase === 'map'
+          && adventure.currentNodeId === node.id && reachableNow.has(nextId);
+        addLine(node.pos, to.pos, walked ? 'chosen-path' : isNext ? 'next-path' : '');
       });
-    }
-    // Start marker lines into the first fork.
-    desktopLines = `<line class="path-line ${adventure.stepIndex > 0 ? 'chosen-path' : 'next-path'}" x1="1" y1="51" x2="10" y2="30" vector-effect="non-scaling-stroke"/>
-      <line class="path-line ${adventure.stepIndex > 0 ? 'chosen-path' : 'next-path'}" x1="1" y1="51" x2="10" y2="72" vector-effect="non-scaling-stroke"/>` + desktopLines;
-    mobileLines = `<line class="path-line ${adventure.stepIndex > 0 ? 'chosen-path' : 'next-path'}" x1="58" y1="1" x2="38" y2="10" vector-effect="non-scaling-stroke"/>
-      <line class="path-line ${adventure.stepIndex > 0 ? 'chosen-path' : 'next-path'}" x1="58" y1="1" x2="78" y2="10" vector-effect="non-scaling-stroke"/>` + mobileLines;
+    });
+    const currentNode = byId.get(adventure.currentNodeId);
+    const heroPos = currentNode ? currentNode.pos : startPos;
     return `
-      <svg class="adventure-path path-desktop" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${desktopLines}</svg>
-      <svg class="adventure-path path-mobile" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${mobileLines}</svg>`;
+      <div class="adventure-terrain" role="group" aria-label="すすむみちをえらぶ">
+        <svg class="adventure-path path-desktop" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${desktopLines}</svg>
+        <svg class="adventure-path path-mobile" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${mobileLines}</svg>
+        <span class="map-start-marker" style="--x:${startPos.x}%;--y:${startPos.y}%;--mx:${startPos.mx}%;--my:${startPos.my}%" aria-hidden="true">🏁</span>
+        ${adventure.map.flat().map((node) => adventureMapNode(node, adventure, reachableNow, reachableEver)).join('')}
+        <span class="map-hero-pin" style="--x:${heroPos.x}%;--y:${heroPos.y}%;--mx:${heroPos.mx}%;--my:${heroPos.my}%" aria-hidden="true">⭐</span>
+      </div>`;
   }
 
   function draftPanel(adventure) {
+    const count = adventure.draftCandidates.length;
     return `
-      <section class="panel adventure-choice-panel draft-panel" aria-labelledby="draft-title">
-        <h2 class="section-title" id="draft-title">⚔️ ぼうけんの<ruby>武器<rt>ぶき</rt></ruby>を えらぼう！</h2>
-        <p class="muted">3つのなかから すきなものを えらんでね。ほしがおおいほど つよいよ。</p>
-        <div class="buff-choice-grid draft-grid">
+      <section class="panel adventure-choice-panel draft-panel draft-stage" aria-labelledby="draft-title">
+        <p class="draft-kicker">🌲 もりのぼうけん スタート！</p>
+        <h2 class="section-title draft-title" id="draft-title">⚔️ ぼうけんの<ruby>武器<rt>ぶき</rt></ruby>を えらぼう！</h2>
+        <p class="muted">${count}つのなかから すきなものを えらんでね。ほしがおおいほど つよいよ。<br>
+        えらんだら、マップで みちをえらんで すすもう。</p>
+        <div class="buff-choice-grid draft-grid draft-grid-${count}">
           ${adventure.draftCandidates.map((candidate, index) => {
             const weapon = Data.weaponById(candidate.weaponId);
             return `
@@ -619,9 +635,48 @@
   }
 
   function nextDestinationText(adventure) {
-    if (adventure.stepIndex >= 4) return 'つぎは ボスだよ！';
-    const row = adventure.map[adventure.stepIndex] || [];
-    return `つぎは ${row.map((node) => node.label).join(' か ')} のみちだよ`;
+    const byId = new Map(adventure.map.flat().map((node) => [node.id, node]));
+    const next = Logic.reachableNodeIds(adventure.map, adventure.currentNodeId)
+      .map((id) => byId.get(id)).filter(Boolean);
+    if (!next.length) return 'つぎのみちを えらぼう！';
+    if (next.some((node) => node.type === 'boss')) return 'つぎは ボスだよ！';
+    return `つぎは ${next.map((node) => node.label).join(' か ')} のみちだよ`;
+  }
+
+  function adventureHeader(current) {
+    return `
+        <div class="adventure-header">
+          <div>
+            <h1 class="adventure-title" id="adventure-title">🌲 もりのぼうけん</h1>
+            <p class="adventure-subtitle">みちをえらんで、ボスのゴブリンをめざそう。しっぱいでおわりにはならないよ。</p>
+          </div>
+          <div class="adventure-header-actions">
+            ${resourceBar(current)}
+            <button id="adventure-home" class="btn btn-header-action btn-small">🏠 いったんホームへ<span class="btn-sub">つづきから さいかいできる</span></button>
+            <button id="adventure-quit" class="btn btn-header-quit btn-small">🚪 ぼうけんをおわる<span class="btn-sub">もらったごほうびは のこる</span></button>
+          </div>
+        </div>`;
+  }
+
+  function bindAdventureHeader(current) {
+    document.getElementById('adventure-home').addEventListener('click', () => {
+      Audio.click();
+      persist();
+      renderHome();
+    });
+    document.getElementById('adventure-quit').addEventListener('click', async () => {
+      const ok = await confirmModal(
+        'ぼうけんをおわりますか？',
+        'ここまでにもらったコインと きょうかせきはのこります。ぶきとアイテムはリセットされます。つづきから さいかいしたいときは「いったんホームへ」をえらんでね。',
+        'ぼうけんをおわる'
+      );
+      if (!ok) return;
+      current.adventure = null;
+      persist();
+      Audio.click();
+      renderHome();
+      showToast('ぼうけんをおわりました。ごほうびはのこっています。');
+    });
   }
 
   function renderAdventure() {
@@ -630,15 +685,28 @@
     applySettings();
     const adventure = current.adventure;
     const weapon = Data.weaponById(adventure.weapon.weaponId);
-    const stepLabel = adventure.stepIndex >= 4 ? 'ボスせん' : `${adventure.stepIndex + 1}つめの わかれみち`;
 
-    let phasePanel = '';
+    // The draft is the next action at adventure start, so it owns the
+    // whole stage instead of sitting under a clipped map.
     if (adventure.phase === 'draft') {
-      phasePanel = draftPanel(adventure);
-    } else if (adventure.phase === 'reward') {
-      phasePanel = rewardPanel(current, adventure);
+      screens.adventure.innerHTML = `
+      <div class="adventure-shell draft-shell">
+        ${adventureHeader(current)}
+        ${draftPanel(adventure)}
+      </div>`;
+      bindAdventureHeader(current);
+      screens.adventure.querySelectorAll('[data-draft-choice]').forEach((button) => {
+        button.addEventListener('click', () => chooseDraftWeapon(Number(button.dataset.draftChoice)));
+      });
+      showScreen('adventure');
+      return;
+    }
+
+    let rightPanel;
+    if (adventure.phase === 'reward') {
+      rightPanel = rewardPanel(current, adventure);
     } else if (adventure.phase === 'node' && adventure.lastNodeResult) {
-      phasePanel = `
+      rightPanel = `
         <section class="panel adventure-choice-panel adventure-node-result" aria-labelledby="node-result-title">
           <div class="adventure-result-icon" aria-hidden="true">${adventure.lastNodeResult.type === 'treasure' ? '🎁' : '🌙'}</div>
           <div class="adventure-node-result-copy">
@@ -648,21 +716,23 @@
           </div>
           <button id="adventure-continue" class="btn btn-primary adventure-continue-btn">つぎへ すすむ ➜</button>
         </section>`;
+    } else {
+      const progress = Math.min(adventure.history.length + 1, 5);
+      rightPanel = `
+          <section class="panel adventure-map-panel" aria-label="ぼうけんマップ">
+            <div class="adventure-map-head">
+              <h2 class="section-title">ぼうけんマップ</h2>
+              <span class="badge normal">${progress}／5</span>
+            </div>
+            ${adventureMapHtml(adventure)}
+            <p class="muted small center adventure-map-hint">⭐のところが いまいるばしょ。ひかっている まるを おして すすもう。<br>
+            えらんだみちで、つぎにいけるばしょが かわるよ。</p>
+          </section>`;
     }
 
     screens.adventure.innerHTML = `
       <div class="adventure-shell">
-        <div class="adventure-header">
-          <div>
-            <h1 class="adventure-title" id="adventure-title">🌲 もりのぼうけん</h1>
-            <p class="adventure-subtitle">みちをえらんで、ボスのゴブリンをめざそう。しっぱいでおわりにはならないよ。</p>
-          </div>
-          <div class="adventure-header-actions">
-            ${resourceBar(current)}
-            <button id="adventure-home" class="btn btn-ghost btn-small">ホームへ</button>
-            <button id="adventure-quit" class="btn btn-ghost btn-small">ぼうけんをやめる</button>
-          </div>
-        </div>
+        ${adventureHeader(current)}
         <div class="adventure-layout">
           <section class="panel adventure-hero-panel" aria-label="しゅじんこうとぶき">
             <div class="hero-art">${Art.heroSVG(weapon.id, { rarity: adventure.weapon.rarity, uid: 'adventure-hero' })}</div>
@@ -675,53 +745,13 @@
             <p class="muted small">ここまで：🪙 ${adventure.totals.coins} ／ 💎 ${adventure.totals.stones}<br>
             ミス ${adventure.misses}かい ／ さいだいコンボ ${adventure.maxCombo}</p>
           </section>
-          <section class="panel adventure-map-panel" aria-label="ぼうけんマップ">
-            <div class="adventure-map-head">
-              <h2 class="section-title">${adventure.phase === 'map' ? stepLabel : 'ぼうけんマップ'}</h2>
-              <span class="badge normal">${Math.min(adventure.stepIndex + 1, 5)}／5</span>
-            </div>
-            <div class="adventure-map-wrap">
-              ${adventurePathSvg(adventure)}
-              <div class="adventure-map" role="group" aria-label="すすむみちをえらぶ">
-                ${adventure.map.map((row, step) => `
-                  <div class="adventure-step ${step === adventure.stepIndex && adventure.phase === 'map' ? 'current-step' : ''}">
-                    <span class="adventure-step-label">${step === adventure.stepIndex && adventure.phase === 'map' ? '🧭 いまここ' : step >= 4 ? '👹 ボス' : `${step + 1}`}</span>
-                    ${row.map((node, slot) => adventureNodeCard(node, step, slot, adventure)).join('')}
-                  </div>`).join('')}
-              </div>
-            </div>
-            <p class="muted small center">つよい てきは ごほうびがおおきいよ。たからばこと やすむみちも、りっぱな さくせんだよ。</p>
-          </section>
+          ${rightPanel}
         </div>
-        ${phasePanel}
       </div>`;
 
-    document.getElementById('adventure-home').addEventListener('click', () => {
-      Audio.click();
-      persist();
-      renderHome();
-    });
-    document.getElementById('adventure-quit').addEventListener('click', async () => {
-      const ok = await confirmModal(
-        'ぼうけんをやめますか？',
-        'ここまでにもらったコインと きょうかせきはのこります。ぶきとアイテムはリセットされます。',
-        'やめる'
-      );
-      if (!ok) return;
-      current.adventure = null;
-      persist();
-      Audio.click();
-      renderHome();
-      showToast('ぼうけんをおわりました。ごほうびはのこっています。');
-    });
+    bindAdventureHeader(current);
     screens.adventure.querySelectorAll('[data-adventure-node]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const [step, slot] = button.dataset.adventureNode.split(':').map(Number);
-        chooseAdventureNode(step, slot);
-      });
-    });
-    screens.adventure.querySelectorAll('[data-draft-choice]').forEach((button) => {
-      button.addEventListener('click', () => chooseDraftWeapon(Number(button.dataset.draftChoice)));
+      button.addEventListener('click', () => chooseAdventureNode(button.dataset.adventureNode));
     });
     screens.adventure.querySelectorAll('[data-reward-choice]').forEach((button) => {
       button.addEventListener('click', () => chooseAdventureReward(Number(button.dataset.rewardChoice)));
@@ -749,17 +779,19 @@
     adventure.totals.stones += stones;
   }
 
-  function chooseAdventureNode(step, slot) {
+  function chooseAdventureNode(nodeId) {
     const current = profile();
     const adventure = current && current.adventure;
-    if (!adventure || adventure.phase !== 'map' || step !== adventure.stepIndex) return;
-    const node = adventure.map[step] && adventure.map[step][slot];
+    if (!adventure || adventure.phase !== 'map') return;
+    if (!Logic.reachableNodeIds(adventure.map, adventure.currentNodeId).includes(nodeId)) return;
+    const node = Logic.mapNodeById(adventure.map, nodeId);
     if (!node) return;
     Audio.unlock(); Audio.click();
 
     if (node.type === 'treasure' || node.type === 'rest') {
       adventure.history.push(node.id);
-      adventure.stepIndex = Math.min(4, adventure.stepIndex + 1);
+      adventure.currentNodeId = node.id;
+      adventure.stepIndex = Math.min(4, node.layer + 1);
       if (node.type === 'treasure') {
         // The main treasure reward is usable right away; coins/stones are a bonus.
         let mainReward;
@@ -768,8 +800,9 @@
           recordWeaponUse(current, adventure.weapon.weaponId, adventure.weapon.rarity);
           mainReward = `ほしのかけらで ${weaponInstanceLabel(adventure.weapon)} に なった！`;
         } else {
-          adventure.items.barrier += 1;
-          mainReward = 'まもりバリアを もらった！ まちがえても 1かい だいじょうぶ。';
+          adventure.items.hintGlasses += 1;
+          adventure.items.nextStartCombo += 2;
+          mainReward = 'ヒントのめがねを もらった！ つぎのたたかいで まちがいのこたえが1つ うすくなるよ。さいしょから コンボ2！';
         }
         grantAdventureRewards(current, adventure, { coins: node.coins, stones: node.stones });
         adventure.lastNodeResult = {
@@ -779,12 +812,12 @@
         };
         Audio.enhance();
       } else {
-        adventure.items.barrier += 1;
+        adventure.items.hintGlasses += 1;
         adventure.items.nextStartCombo += 2;
         adventure.lastNodeResult = {
           type: 'rest',
           title: 'きのしたで ひとやすみ',
-          message: 'まもりバリアを1こもらったよ。まちがえても 1かい だいじょうぶ。つぎのたたかいは さいしょから コンボ2！'
+          message: 'ヒントのめがねを1こもらったよ。つぎのたたかいで まちがいのこたえが1つ うすくなるよ。さいしょから コンボ2！'
         };
         Audio.levelUp();
       }
@@ -820,7 +853,7 @@
       }
     } else {
       const item = itemDefinition(choice.itemId);
-      if (choice.itemId === 'barrier') adventure.items.barrier += 1;
+      if (choice.itemId === 'hintGlasses') adventure.items.hintGlasses += 1;
       if (choice.itemId === 'startCombo') adventure.items.startCombo += 1;
       if (choice.itemId === 'treasure') grantAdventureRewards(current, adventure, { coins: 25, stones: 1 });
       showToast(`${item.name}をてにいれたよ！`);
@@ -851,6 +884,8 @@
     adventure.totals.battles += 1;
     const restBonus = adventure.items.nextStartCombo || 0;
     adventure.items.nextStartCombo = 0;
+    const hint = adventure.items.hintGlasses > 0;
+    if (hint) adventure.items.hintGlasses -= 1;
     persist();
     const startCombo = adventure.items.startCombo * 2 + restBonus;
     battle = {
@@ -864,6 +899,7 @@
       combo: startCombo,
       roundStartCombo: adventure.items.startCombo * 2,
       restBonus,
+      hint,
       maxCombo: startCombo,
       correct: 0,
       misses: 0,
@@ -898,7 +934,8 @@
     adventure.reachedTenCombo = adventure.reachedTenCombo || battle.reachedTenCombo;
     adventure.totals.wins += 1;
     adventure.history.push(node.id);
-    adventure.stepIndex = Math.min(4, adventure.stepIndex + 1);
+    adventure.currentNodeId = node.id;
+    adventure.stepIndex = Math.min(4, node.layer + 1);
 
     const score = Logic.scoreForBattle({ correct: battle.correct, maxCombo: battle.maxCombo, victory: true });
     current.records.totalWins += 1;
@@ -955,8 +992,10 @@
             <p class="victory-english">ADVENTURE CLEAR</p>
           </div>
           <p class="result-enemy">🌲 <strong>もりのぼうけん</strong> クリア！</p>
-          <div class="adventure-stars" aria-label="ほし${result.stars}つ">${'★'.repeat(result.stars)}${'☆'.repeat(3 - result.stars)}</div>
-          <p class="muted small">ミス ${result.misses}かい（ほし3はミス1かいまで、ほし2はミス4かいまで）</p>
+          <div class="clear-evaluation" aria-label="クリアひょうか メダル${result.stars}こ">
+            <span class="clear-evaluation-label">クリアひょうか</span>
+            <span class="clear-medals">${'🏅'.repeat(result.stars)}${'<span class="medal-empty">🏅</span>'.repeat(3 - result.stars)}</span>
+          </div>
           <div class="hero-art">${Art.heroSVG(result.weapon.id, { rarity: result.rarity, uid: 'adventure-result-hero' })}</div>
           <span class="equipped-label">${escapeHtml(result.weapon.name)} ${rarityStars(result.rarity)}</span>
         </div>
@@ -1051,15 +1090,24 @@
             <p>${escapeHtml(weapon.specialDescription)}</p>
             ${unlocked ? `
               <p><strong>ずかんの きろく</strong></p>
+              <div class="rarity-slots" aria-label="レアリティのコレクション">
+                ${[1, 2, 3, 4, 5].map((rarity) => {
+                  const owned = Array.isArray(entry.rarities) && entry.rarities[rarity - 1];
+                  return `<span class="rarity-slot rarity-${rarity} ${owned ? 'owned' : 'not-owned'}" title="${rarityStars(rarity)} ${owned ? 'てにいれたよ' : 'まだだよ'}">
+                    <span class="rarity-slot-art">${Art.weaponSVG(weapon.id, { rarity })}</span>
+                    <span class="rarity-slot-stars">${'★'.repeat(rarity)}</span>
+                  </span>`;
+                }).join('')}
+              </div>
               <ul class="benefit-list collection-list">
                 <li>つかったかいすう：${entry.used}かい</li>
                 <li>さいこうレアリティ：${entry.bestRarity ? rarityStars(entry.bestRarity) : 'まだないよ'}</li>
                 <li>ぼうけんクリア：${entry.clears}かい</li>
-                <li>フリーバトル：ほし${freeRarity}／こうげきちから ${Logic.weaponAttack(weapon, freeRarity)}</li>
+                <li>フリーバトル：${rarityStars(freeRarity)}／こうげきちから ${Logic.weaponAttack(weapon, freeRarity)}</li>
               </ul>
-              <button id="equip-weapon" class="btn ${current.equippedWeaponId === weapon.id ? '' : 'btn-blue'}" ${current.equippedWeaponId === weapon.id ? 'disabled' : ''}>
-                ${current.equippedWeaponId === weapon.id ? 'フリーバトルで そうびちゅう' : 'フリーバトルで つかう'}
-              </button>`
+              <p class="muted small">${current.equippedWeaponId === weapon.id
+                ? 'いまフリーバトルで そうびしているよ。「たたかいに いく」でホームへもどれるよ。'
+                : '「たたかいに いく」をおすと、このぶきをそうびしてホームへもどるよ。'}</p>`
             : `
               <p><strong>まだ かいほうしていないよ</strong></p>
               <p class="muted">かいほうすると、ぼうけんのぶきこうほと フリーバトルに とうじょうするよ。</p>
@@ -1070,9 +1118,9 @@
           <h2 class="section-title">かじやランク ${current.forgeRank}</h2>
           <p class="level-stars forge-rank-stars">${rarityStars(current.forgeRank)}</p>
           <ul class="benefit-list">
-            <li>ぼうけんのぶきこうほ：ほしがおおいぶきが でやすくなる</li>
-            <li>フリーバトル：ほし${freeRarity}のぶきで たたかえる</li>
-            ${forgeCost ? `<li>つぎのランク：フリーバトル ほし${nextFreeRarity}、こうほも よくなる</li>` : '<li>かじやランクは さいこうだよ！</li>'}
+            <li>ぼうけんのぶきこうほ：★がおおいぶきが でやすくなる</li>
+            <li>フリーバトル：${rarityStars(freeRarity)}のぶきで たたかえる</li>
+            ${forgeCost ? `<li>つぎのランク：フリーバトル ${rarityStars(nextFreeRarity)}、こうほも よくなる</li>` : '<li>かじやランクは さいこうだよ！</li>'}
           </ul>
           ${success ? `
             <div class="enhance-success" role="status">
@@ -1099,7 +1147,7 @@
           : `<button id="unlock-weapon" class="btn btn-gold ${canUnlock ? 'enhance-ready' : ''}" ${canUnlock ? '' : 'disabled'}>
                ${canUnlock ? `🔓 コイン${weapon.unlockCost}で かいほう！` : 'コインが たりないよ'}
              </button>`}
-        <button id="upgrade-battle" class="btn btn-primary">⚔️ たたかいに いく</button>
+        <button id="upgrade-battle" class="btn btn-primary" ${unlocked ? '' : 'disabled'}>⚔️ たたかいに いく</button>
       </nav>
       </div>`;
 
@@ -1121,14 +1169,6 @@
         renderUpgrade();
       });
     });
-    const equipButton = document.getElementById('equip-weapon');
-    if (equipButton) {
-      equipButton.addEventListener('click', () => {
-        current.equippedWeaponId = weapon.id;
-        persist(); Audio.click();
-        renderUpgrade(`${weapon.name}をフリーバトルでつかうようにしました。`);
-      });
-    }
     const unlockButton = document.getElementById('unlock-weapon');
     if (unlockButton) {
       unlockButton.addEventListener('click', () => {
@@ -1190,12 +1230,11 @@
           </div>
           <div class="battle-field" id="battle-field">
             <span class="round-label">ラウンド ${battle.round}</span>
-            ${battle.mode === 'adventure' ? `<span class="adventure-battle-chip">${battle.node.icon} ${escapeHtml(battle.node.label)}${profile().adventure && profile().adventure.items.barrier ? ` ／ 🛡️ バリア ${profile().adventure.items.barrier}` : ''}</span>` : ''}
+            ${battle.mode === 'adventure' ? `<span class="adventure-battle-chip">${battle.node.icon} ${escapeHtml(battle.node.label)}${battle.hint ? ' ／ 👓 ヒントのめがね' : ''}</span>` : ''}
             <span class="battle-weapon-chip">${weapon.icon} ${escapeHtml(weapon.name)} ${rarityStars(battle.rarity)}</span>
             <div class="battle-enemy ${battle.mode === 'adventure' ? 'adventure-enemy-' + battle.node.type : ''}" id="battle-enemy">${Art.enemySVG(enemy.id)}</div>
             <div class="battle-hero" id="battle-hero">
               ${Art.heroSVG(weapon.id, { rarity: battle.rarity, uid: 'battle-hero' })}
-              <div id="hero-barrier" class="hero-barrier" ${battle.mode === 'adventure' && profile().adventure && profile().adventure.items.barrier ? '' : 'hidden'} aria-hidden="true"></div>
               <div id="weapon-effect" class="weapon-effect ${weaponEffectClass(weapon.id)} stage-0" aria-hidden="true">
                 <span class="effect-core"></span><span class="effect-arc arc-a"></span><span class="effect-arc arc-b"></span><span class="effect-arc arc-c"></span>
               </div>
@@ -1285,8 +1324,14 @@
       ? `${dotsHtml(question.a, false)}<span class="dot-plus">+</span>${dotsHtml(question.b, true)}`
       : '';
     const choices = document.getElementById('choices');
-    choices.innerHTML = question.choices.map((choice) =>
-      `<button class="choice-btn" data-choice="${choice}" aria-label="こたえ ${choice}">${choice}</button>`).join('');
+    // Hint glasses fade out one wrong answer so the choice is easier.
+    const fadedChoice = battle.hint
+      ? question.choices.find((choice) => choice !== question.answer)
+      : null;
+    choices.innerHTML = question.choices.map((choice) => {
+      const faded = choice === fadedChoice;
+      return `<button class="choice-btn ${faded ? 'hint-faded' : ''}" data-choice="${choice}" ${faded ? 'disabled' : ''} aria-label="こたえ ${choice}${faded ? '（ヒントで うすくなっているよ）' : ''}">${choice}${faded ? '<span class="hint-mark" aria-hidden="true">👓</span>' : ''}</button>`;
+    }).join('');
     choices.querySelectorAll('[data-choice]').forEach((button) => {
       button.addEventListener('click', () => answerQuestion(Number(button.dataset.choice), button));
     });
@@ -1364,6 +1409,7 @@
       combo: 0,
       roundStartCombo: 0,
       restBonus: 0,
+      hint: false,
       maxCombo: 0,
       correct: 0,
       misses: 0,
@@ -1468,24 +1514,6 @@
       button.classList.add('wrong');
       const correctButton = buttons.find((item) => Number(item.dataset.choice) === question.answer);
       if (correctButton) correctButton.classList.add('correct');
-      const adventure = battle.mode === 'adventure' ? profile().adventure : null;
-      if (adventure && adventure.items.barrier > 0) {
-        adventure.items.barrier -= 1;
-        persist();
-        Audio.miss();
-        setFeedback(`おしい！ こたえは ${question.answer} だよ。🛡️ バリアがまもってくれた！ まちがえても だいじょうぶ。コンボはそのままつづけよう。`, 'gentle');
-        const chip = document.querySelector('.adventure-battle-chip');
-        if (chip) chip.textContent = `${battle.node.icon} ${battle.node.label}${adventure.items.barrier ? ` ／ 🛡️ バリア ${adventure.items.barrier}` : ''}`;
-        const barrier = document.getElementById('hero-barrier');
-        if (barrier && !adventure.items.barrier) barrier.hidden = true;
-        pauseTimer();
-        window.setTimeout(() => {
-          if (!battle || battle.finished) return;
-          nextQuestion();
-          resumeTimer();
-        }, 1400);
-        return;
-      }
       Audio.miss();
       setFeedback(`おしい！ こたえは ${question.answer} だよ。`, 'gentle');
       const attackCombo = Logic.attackComboForMiss(battle.combo);
@@ -1582,8 +1610,9 @@
       return;
     }
     stopRoundTimer();
-    if (isAdventure && battle.restBonus && profile().adventure) {
-      profile().adventure.items.nextStartCombo += battle.restBonus;
+    if (isAdventure && profile().adventure) {
+      if (battle.restBonus) profile().adventure.items.nextStartCombo += battle.restBonus;
+      if (battle.hint) profile().adventure.items.hintGlasses += 1;
       persist();
     }
     battle = null;

@@ -154,25 +154,17 @@
     return ids.length ? ids : ['flame_sword', 'thunder_hammer'];
   }
 
-  // Adventure draft: three random candidates (type + rarity) from the
-  // unlocked pool. Candidates never repeat the exact same type and rarity.
+  // Adventure draft: up to three random candidates from the unlocked pool.
+  // Each weapon type appears at most once, so while only the two starter
+  // weapons are unlocked the draft shows exactly two candidates.
   function draftCandidates(profile, rng) {
     const random = typeof rng === 'function' ? rng : Math.random;
-    const pool = unlockedWeaponIds(profile);
+    const pool = shuffle(unlockedWeaponIds(profile), random);
     const forgeRank = profile && profile.forgeRank ? profile.forgeRank : 1;
-    const candidates = [];
-    let guard = 0;
-    while (candidates.length < 3 && guard < 200) {
-      guard += 1;
-      const weaponId = pool[Math.floor(random() * pool.length)];
-      const rarity = rollRarity(forgeRank, random);
-      if (candidates.some((item) => item.weaponId === weaponId && item.rarity === rarity)) continue;
-      candidates.push({ weaponId, rarity });
-    }
-    while (candidates.length < 3) {
-      candidates.push({ weaponId: pool[candidates.length % pool.length], rarity: 1 });
-    }
-    return candidates;
+    return pool.slice(0, 3).map((weaponId) => ({
+      weaponId,
+      rarity: rollRarity(forgeRank, random)
+    }));
   }
 
   // Reward after defeating an enemy: switch weapon / raise rarity / item.
@@ -224,29 +216,108 @@
     return enemy.stonesMin + Math.floor(random() * (enemy.stonesMax - enemy.stonesMin + 1));
   }
 
-  function adventureNode(type, step, slot) {
-    const base = Data.ADVENTURE.nodes[type];
-    return Object.assign({}, base, { id: `step-${step}-${slot}-${type}` });
+  // Node positions as percentages of the map terrain. Desktop runs
+  // left-to-right; mobile runs top-to-bottom (mx/my).
+  function nodePosition(layer, slot, count) {
+    const desktopX = [11, 29, 47, 65, 88];
+    const mobileY = [9, 28, 47, 66, 89];
+    const spread = count === 1 ? [50] : count === 2 ? [27, 73] : [16, 50, 84];
+    return {
+      x: desktopX[layer],
+      y: spread[slot],
+      mx: spread[slot],
+      my: mobileY[layer]
+    };
   }
 
-  // Four branching steps (two choices each) plus the boss: five steps total.
-  // Curated pairs keep every route playable: at least two battles are always
-  // available before the boss, and strong enemies are optional risk/reward.
+  function adventureNode(type, layer, slot, count) {
+    const base = Data.ADVENTURE.nodes[type];
+    return Object.assign({}, base, {
+      id: `node-${layer}-${slot}-${type}`,
+      layer,
+      slot,
+      next: [],
+      pos: nodePosition(layer, slot, count)
+    });
+  }
+
+  // Slay-the-Spire-style node graph: layers of 2 -> 3 -> 2 -> 3 nodes, then
+  // the boss. Each node links to only 1-2 nodes in the next layer, so the
+  // route you pick decides which later nodes you can reach at all. Every
+  // node has at least one outgoing and one incoming edge, so there are no
+  // dead ends and the boss is always reachable.
   function generateAdventureMap(rng) {
     const random = typeof rng === 'function' ? rng : Math.random;
-    const pairPools = [
-      [['enemy', 'treasure'], ['enemy', 'enemy'], ['enemy', 'rest']],
-      [['enemy', 'strong'], ['strong', 'rest'], ['enemy', 'treasure']],
-      [['strong', 'treasure'], ['enemy', 'rest'], ['enemy', 'strong']],
-      [['rest', 'strong'], ['enemy', 'treasure'], ['rest', 'enemy']]
+    const layerTypePools = [
+      [['enemy', 'treasure'], ['enemy', 'enemy'], ['enemy', 'rest'], ['enemy', 'strong']],
+      [['enemy', 'strong', 'treasure'], ['strong', 'rest', 'enemy'], ['enemy', 'treasure', 'strong']],
+      [['strong', 'rest'], ['enemy', 'treasure'], ['rest', 'strong'], ['enemy', 'strong']],
+      [['strong', 'enemy', 'rest'], ['enemy', 'strong', 'treasure'], ['rest', 'strong', 'enemy']]
     ];
-    const map = pairPools.map((pool, step) => {
-      const pair = pool[Math.floor(random() * pool.length)];
-      const ordered = random() < 0.5 ? pair : [pair[1], pair[0]];
-      return ordered.map((type, slot) => adventureNode(type, step, slot));
+    const layers = layerTypePools.map((pool, layer) => {
+      const types = shuffle(pool[Math.floor(random() * pool.length)], random);
+      return types.map((type, slot) => adventureNode(type, layer, slot, types.length));
     });
-    map.push([adventureNode('boss', 4, 0)]);
-    return map;
+    layers.push([adventureNode('boss', 4, 0, 1)]);
+
+    for (let layer = 0; layer < layers.length - 1; layer += 1) {
+      const from = layers[layer];
+      const to = layers[layer + 1];
+      const addEdge = (parent, child) => {
+        if (!parent.next.includes(child.id)) parent.next.push(child.id);
+      };
+      // Every child gets at least one parent (no orphan nodes), keeping
+      // each parent at two outgoing edges or fewer.
+      to.forEach((child) => {
+        const open = from.filter((parent) => parent.next.length < 2);
+        const pool = open.length ? open : from;
+        addEdge(pool[Math.floor(random() * pool.length)], child);
+      });
+      // Every parent gets at least one child (no dead ends).
+      from.forEach((parent) => {
+        if (!parent.next.length) addEdge(parent, to[Math.floor(random() * to.length)]);
+      });
+      // A few extra edges create merging routes, capped at two per node.
+      from.forEach((parent) => {
+        if (parent.next.length < 2 && to.length > 1 && random() < 0.45) {
+          addEdge(parent, to[Math.floor(random() * to.length)]);
+        }
+      });
+    }
+    return layers;
+  }
+
+  function mapNodeById(map, nodeId) {
+    for (const layer of map || []) {
+      const found = layer.find((node) => node.id === nodeId);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  // Nodes the player may move to right now. From the start (no current
+  // node) every first-layer node is available; afterwards only the current
+  // node's outgoing edges count.
+  function reachableNodeIds(map, currentNodeId) {
+    if (!currentNodeId) return (map && map[0] ? map[0] : []).map((node) => node.id);
+    const current = mapNodeById(map, currentNodeId);
+    return current ? current.next.slice() : [];
+  }
+
+  // Every node reachable at some point from the current position, used to
+  // dim nodes that the chosen route has cut off.
+  function reachableFromNow(map, currentNodeId) {
+    const seen = new Set();
+    if (currentNodeId && mapNodeById(map, currentNodeId)) seen.add(currentNodeId);
+    const queue = reachableNodeIds(map, currentNodeId);
+    while (queue.length) {
+      const id = queue.shift();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const node = mapNodeById(map, id);
+      if (node) queue.push(...node.next);
+    }
+    return seen;
   }
 
   function adventureStars(misses) {
@@ -257,7 +328,7 @@
   }
 
   function emptyAdventureItems() {
-    return { barrier: 0, startCombo: 0, nextStartCombo: 0 };
+    return { hintGlasses: 0, startCombo: 0, nextStartCombo: 0 };
   }
 
   return {
@@ -279,6 +350,10 @@
     scoreForBattle,
     stoneReward,
     generateAdventureMap,
+    nodePosition,
+    mapNodeById,
+    reachableNodeIds,
+    reachableFromNow,
     adventureStars,
     emptyAdventureItems
   };
