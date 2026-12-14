@@ -309,6 +309,16 @@
 
   const BATTLE_TYPES = ['enemy', 'strong'];
 
+  // Re-assign a node's type without leaving stale fields from the
+  // previous type behind (a treasure/rest node must not keep the
+  // enemyId of the plain enemy it was first created as).
+  function retargetNode(node, type) {
+    ['enemyId', 'enemyName', 'maxHp', 'coins', 'stones'].forEach((key) => { delete node[key]; });
+    Object.assign(node, Data.ADVENTURE.nodes[type], { type });
+    node.id = `node-${node.layer}-${node.slot}-${type}`;
+    return node;
+  }
+
   // Node-type rules that keep the route fair for a first-grader:
   // - no rest among the first choices, and rest never follows rest
   // - every set of choices ahead includes at least one battle
@@ -376,9 +386,7 @@
     let assigned = false;
     for (let attempt = 0; attempt < 3000 && !assigned; attempt += 1) {
       layers.slice(0, 4).flat().forEach((node) => {
-        const type = pickType(node.layer);
-        Object.assign(node, Data.ADVENTURE.nodes[type], { type });
-        node.id = `node-${node.layer}-${node.slot}-${type}`;
+        retargetNode(node, pickType(node.layer));
       });
       // Ids changed with the types, so rebuild edges before checking.
       layers.flat().forEach((node) => { node.next = []; });
@@ -395,9 +403,7 @@
         ['enemy', 'rest', 'enemy']
       ];
       layers.slice(0, 4).forEach((row, layer) => row.forEach((node, slot) => {
-        const type = fallback[layer][slot];
-        Object.assign(node, Data.ADVENTURE.nodes[type], { type });
-        node.id = `node-${layer}-${slot}-${type}`;
+        retargetNode(node, fallback[layer][slot]);
       }));
       layers.flat().forEach((node) => { node.next = []; });
       generateEdges(layers, random);

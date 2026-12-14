@@ -6,7 +6,7 @@
   const Storage = window.ComboStorage;
   const Audio = window.ComboAudio;
   const Art = window.ComboArt;
-  const BATTLE_LIMIT_MS = 30000;
+  const BATTLE_LIMIT_MS = 20000;
 
   let saveData = Storage.load(window.localStorage);
   let selectedEnemyId = 'slime';
@@ -524,9 +524,7 @@
     const canGo = adventure.phase === 'map' && reachableNow.has(node.id);
     const cutOff = !visited && !reachableEver.has(node.id);
     const stateClass = canGo ? 'reachable' : visited ? 'visited' : cutOff ? 'cut-off' : 'future';
-    const art = node.enemyId
-      ? `<span class="map-node-art">${Art.enemySVG(node.enemyId)}</span>`
-      : `<span class="map-node-icon" aria-hidden="true">${node.icon}</span>`;
+    const art = `<span class="map-node-art">${Art.nodeArtSVG(node)}</span>`;
     return `
       <button class="map-node ${node.type} ${stateClass}" data-adventure-node="${node.id}"
         style="--x:${node.pos.x}%;--y:${node.pos.y}%;--mx:${node.pos.mx}%;--my:${node.pos.my}%"
@@ -1362,7 +1360,7 @@
             <span class="round-label">ラウンド ${battle.round}</span>
             ${battle.mode === 'adventure' ? `<span class="adventure-battle-chip">${battle.node.icon} ${escapeHtml(battle.node.label)}${battle.hint ? ' ／ 👓 ヒントのめがね' : ''}</span>` : ''}
             <span class="battle-weapon-chip">${weapon.icon} ${escapeHtml(weapon.name)} ${rarityStars(battle.rarity)}</span>
-            <div class="battle-enemy ${battle.mode === 'adventure' ? 'adventure-enemy-' + battle.node.type : ''}" id="battle-enemy">${Art.enemySVG(enemy.id)}</div>
+            <div class="battle-enemy ${battle.mode === 'adventure' ? 'adventure-enemy-' + battle.node.type : ''}" id="battle-enemy">${Art.enemySVG(enemy.id, { strong: battle.mode === 'adventure' && battle.node.type === 'strong' })}</div>
             <div class="battle-hero" id="battle-hero">
               ${Art.heroSVG(weapon.id, { rarity: battle.rarity, uid: 'battle-hero' })}
               <div id="weapon-effect" class="weapon-effect ${weaponEffectClass(weapon.id)} stage-0" aria-hidden="true">

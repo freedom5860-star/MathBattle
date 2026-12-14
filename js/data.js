@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const APP_VERSION = '0.3.3';
+  const APP_VERSION = '0.3.4';
 
   const DIFFICULTY_MULTIPLIER = Object.freeze({
     EASY: 1.0,
@@ -105,8 +105,8 @@
       }),
       strong: Object.freeze({
         type: 'strong', label: 'つよい てき', icon: '👑', enemyId: 'slime',
-        enemyName: 'つよいスライム', maxHp: 90, coins: 30, stones: 1,
-        description: 'つよいスライム HP90'
+        enemyName: 'つよい スライム', maxHp: 90, coins: 30, stones: 1,
+        description: 'つよい スライム HP90'
       }),
       treasure: Object.freeze({
         type: 'treasure', label: 'たからばこ', icon: '🎁',

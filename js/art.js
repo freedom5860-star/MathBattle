@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.3.3';
+  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.3.4';
 
   // Layered hero composition:
   //   1. weapon layer (SVG today; can be swapped for a transparent weapon image)
@@ -258,11 +258,88 @@
     </svg>`;
   }
 
-  function enemySVG(enemyId) {
+// Strong slime: same species, but unmistakably stronger at a glance --
+  // bigger red-purple body, horns, a gold crown, angry brows and fangs,
+  // wrapped in a red aura. No new monster species needed.
+  function strongSlimeSVG() {
+    return `<svg viewBox="0 0 340 300" role="img" aria-label="つよい スライム">
+      <ellipse cx="170" cy="150" rx="150" ry="138" fill="#ef4444" opacity="0.16"/>
+      <ellipse cx="170" cy="150" rx="128" ry="116" fill="none" stroke="#f87171" stroke-width="6" stroke-dasharray="14 12" opacity="0.75"/>
+      <ellipse cx="170" cy="268" rx="118" ry="16" fill="#450a0a" opacity="0.28"/>
+      <path d="M92 96 C66 66 58 34 66 8 C92 30 108 58 112 88Z" fill="#fef3c7" stroke="#92400e" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M248 96 C274 66 282 34 274 8 C248 30 232 58 228 88Z" fill="#fef3c7" stroke="#92400e" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M36 252 C28 168 76 98 130 64 C150 32 192 32 212 64 C268 100 310 172 302 252 C244 276 94 276 36 252Z" fill="#c026d3" stroke="#701a75" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M36 252 C28 168 76 98 130 64 C150 32 192 32 212 64 C268 100 310 172 302 252 C244 276 94 276 36 252Z" fill="url(#strong-slime-shade)" opacity="0.55"/>
+      <defs><linearGradient id="strong-slime-shade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f0abfc"/><stop offset="0.55" stop-color="#e879f9" stop-opacity="0.25"/><stop offset="1" stop-color="#86198f"/>
+      </linearGradient></defs>
+      <path d="M72 232 C64 176 94 128 134 100" fill="none" stroke="#fae8ff" stroke-width="17" stroke-linecap="round" opacity="0.75"/>
+      <path d="M118 78 L138 44 L160 72 L182 40 L202 72 L224 46 L228 88 L114 88Z" fill="#facc15" stroke="#a16207" stroke-width="6" stroke-linejoin="round"/>
+      <circle cx="138" cy="44" r="8" fill="#fde047" stroke="#a16207" stroke-width="4"/>
+      <circle cx="182" cy="40" r="9" fill="#fde047" stroke="#a16207" stroke-width="4"/>
+      <circle cx="224" cy="46" r="8" fill="#fde047" stroke="#a16207" stroke-width="4"/>
+      <circle cx="171" cy="76" r="8" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+      <path d="M92 138 L140 156 M248 138 L200 156" stroke="#4a044e" stroke-width="11" stroke-linecap="round"/>
+      <circle cx="122" cy="176" r="14" fill="#2e1065"/><circle cx="218" cy="176" r="14" fill="#2e1065"/>
+      <circle cx="127" cy="170" r="5" fill="#fff"/><circle cx="223" cy="170" r="5" fill="#fff"/>
+      <path d="M126 222 C150 240 192 240 216 220 C204 252 138 254 126 222Z" fill="#4a044e"/>
+      <path d="M142 230 L154 230 L147 250Z M188 230 L200 230 L194 250Z" fill="#fff"/>
+      <ellipse cx="82" cy="212" rx="18" ry="10" fill="#f472b6" opacity="0.85"/>
+      <ellipse cx="260" cy="212" rx="18" ry="10" fill="#f472b6" opacity="0.85"/>
+      ${stars(3, 52, 108, 118, 11, '#fde047')}
+    </svg>`;
+  }
+
+  function treasureSVG() {
+    return `<svg viewBox="0 0 320 260" role="img" aria-label="たからばこ">
+      <ellipse cx="160" cy="234" rx="112" ry="15" fill="#451a03" opacity="0.22"/>
+      ${stars(4, 52, 44, 72, 13, '#fde047')}
+      <path d="M52 118 C52 66 100 40 160 40 C220 40 268 66 268 118Z" fill="#b45309" stroke="#451a03" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M52 118 C52 66 100 40 160 40 C220 40 268 66 268 118" fill="none" stroke="#f59e0b" stroke-width="12" opacity="0.55"/>
+      <rect x="44" y="112" width="232" height="112" rx="16" fill="#92400e" stroke="#451a03" stroke-width="7"/>
+      <path d="M44 150 L276 150 M44 188 L276 188" stroke="#451a03" stroke-width="5" opacity="0.45"/>
+      <rect x="44" y="104" width="232" height="24" rx="10" fill="#f59e0b" stroke="#92400e" stroke-width="5"/>
+      <rect x="146" y="40" width="28" height="184" fill="#facc15" stroke="#a16207" stroke-width="5"/>
+      <rect x="132" y="112" width="56" height="62" rx="12" fill="#fde047" stroke="#a16207" stroke-width="6"/>
+      <circle cx="160" cy="136" r="10" fill="#92400e"/>
+      <rect x="155" y="140" width="10" height="20" rx="5" fill="#92400e"/>
+      <circle cx="86" cy="84" r="9" fill="#fde047"/><circle cx="234" cy="84" r="9" fill="#fde047"/>
+    </svg>`;
+  }
+
+  function restSVG() {
+    return `<svg viewBox="0 0 320 260" role="img" aria-label="やすむ">
+      <ellipse cx="160" cy="234" rx="118" ry="15" fill="#172554" opacity="0.22"/>
+      <path d="M252 26 C228 44 220 78 236 104 C216 96 202 74 206 48 C209 28 228 16 252 26Z" fill="#fde047" stroke="#a16207" stroke-width="5" stroke-linejoin="round"/>
+      ${stars(4, 36, 34, 58, 11, '#fef9c3')}
+      <path d="M160 62 L286 226 L34 226Z" fill="#2563eb" stroke="#172554" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M160 62 L286 226 L160 226Z" fill="#1d4ed8" opacity="0.65"/>
+      <path d="M160 62 L34 226 M160 62 L286 226" stroke="#93c5fd" stroke-width="6" stroke-linecap="round"/>
+      <path d="M160 128 L216 226 L104 226Z" fill="#172554"/>
+      <path d="M160 128 L216 226 L160 226Z" fill="#f59e0b" opacity="0.9"/>
+      <circle cx="160" cy="58" r="9" fill="#facc15" stroke="#a16207" stroke-width="4"/>
+      <path d="M58 226 C86 210 118 210 140 226 M182 226 C206 210 238 210 264 226" fill="none" stroke="#22c55e" stroke-width="9" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function enemySVG(enemyId, options) {
+    if (options && options.strong) return strongSlimeSVG();
+    if (enemyId === 'strong_slime') return strongSlimeSVG();
     if (enemyId === 'goblin') return goblinSVG();
     if (enemyId === 'golem') return golemSVG();
     return slimeSVG();
   }
 
-  root.ComboArt = { heroArt, heroSVG, enemySVG, weaponSVG, WEAPON_ANCHORS, HERO_IMAGE_SRC };
+  // Map node art is chosen by node type, so treasure/rest nodes can
+  // never fall back to an enemy picture.
+  function nodeArtSVG(node) {
+    const type = node && node.type;
+    if (type === 'strong') return strongSlimeSVG();
+    if (type === 'treasure') return treasureSVG();
+    if (type === 'rest') return restSVG();
+    if (type === 'boss') return goblinSVG();
+    return slimeSVG();
+  }
+
+  root.ComboArt = { heroArt, heroSVG, enemySVG, nodeArtSVG, weaponSVG, WEAPON_ANCHORS, HERO_IMAGE_SRC };
 })(typeof self !== 'undefined' ? self : this);
