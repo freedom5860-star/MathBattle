@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const APP_VERSION = '0.4.1';
+  const APP_VERSION = '0.5.0';
 
   const DIFFICULTY_MULTIPLIER = Object.freeze({
     EASY: 1.0,
@@ -48,7 +48,7 @@
       stonesMin: 2,
       stonesMax: 2,
       unlocks: null,
-      description: 'くりあがりの たしざんに ちょうせん！'
+      description: 'くりあがりと くりさがりに ちょうせん！'
     })
   ]);
 
@@ -111,6 +111,8 @@
       shortName: 'もり',
       icon: '🌲',
       theme: 'forest',
+      operation: 'add',
+      operationLabel: '➕ たしざん',
       bossName: 'ゴブリン',
       landmark: '🏰',
       bossScene: 'castle',
@@ -132,6 +134,8 @@
       shortName: 'どうくつ',
       icon: '🦇',
       theme: 'cave',
+      operation: 'sub',
+      operationLabel: '➖ ひきざん',
       bossName: 'ゴーレム',
       landmark: '💎',
       bossScene: 'crystalGate',
@@ -153,10 +157,12 @@
       shortName: 'かざん',
       icon: '🌋',
       theme: 'volcano',
+      operation: 'mixed',
+      operationLabel: '➕➖ たしざん＋ひきざん',
       bossName: 'かざんゴーレム',
       landmark: '🌋',
       bossScene: 'volcanoPeak',
-      description: 'ようがんの かざんを のぼって、\nボスのかざんゴーレムをめざそう！\nくりあがりの たしざんに ちょうせん！',
+      description: 'ようがんの かざんを のぼって、\nボスのかざんゴーレムをめざそう！\nたしざんと ひきざんが まざって でるよ！',
       unlockText: 'どうくつのぼうけんを クリアすると あえるよ',
       restTitle: 'すずしい いわかけで ひとやすみ',
       scenes: Object.freeze(['lavaRiver', 'obsidian', 'ash', 'emberRock', 'basalt', 'smoke', 'magmaPool', 'fireFlower']),

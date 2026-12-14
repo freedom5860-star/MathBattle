@@ -299,6 +299,7 @@
               data-area="${item.id}" ${disabled ? 'disabled' : ''} aria-pressed="${area.id === item.id}">
               <span class="area-choice-icon" aria-hidden="true">${unlocked ? item.icon : '🔒'}</span>
               <strong>${item.shortName}</strong>
+              <span class="area-choice-operation">${item.operationLabel}</span>
               <span class="area-choice-note">${escapeHtml(note)}</span>
             </button>`;
     }).join('');
@@ -332,6 +333,7 @@
             <div class="area-selector" role="group" aria-label="ぼうけんエリアをえらぶ">${areaButtons}
             </div>
             <h2 class="adventure-main-title" id="adventure-main-title">${area.icon} ${area.name}</h2>
+            <p class="adventure-operation-badge">${area.operationLabel}の ぼうけん</p>
             <p class="adventure-main-desc">${escapeHtml(area.description).replace(/\n/g, '<br>')}</p>
             <button id="start-adventure" class="btn btn-adventure adventure-start-button">${current.adventure
               ? `${area.icon} ぼうけんの つづき（${adventureStep}／5）`
@@ -387,7 +389,7 @@
           </div>
         <section class="panel free-battle-panel" aria-labelledby="free-battle-title">
           <h2 class="section-title free-battle-title" id="free-battle-title">⚔️ フリーバトル</h2>
-          <p class="muted small free-battle-note">すきな てきと ぶきで れんしゅうできるよ</p>
+          <p class="muted small free-battle-note">けいさんは ランダムだよ。すきな てきと ぶきで れんしゅうできるよ</p>
           <div class="enemy-grid free-enemy-grid">
             ${Data.ENEMIES.map((enemy) => {
               const unlocked = current.unlocked[enemy.id];
@@ -1011,6 +1013,7 @@
       bestComboBefore: current.records.bestCombo,
       question: null,
       previousQuestion: null,
+      questionSpec: Logic.questionSpecForArea(adventure.areaId, node.type),
       locked: false,
       timerId: null,
       roundStartedAt: 0,
@@ -1018,7 +1021,7 @@
       pausedTotal: 0,
       finished: false
     };
-    battle.question = Logic.generateQuestion(enemy.difficulty, Math.random, null);
+    battle.question = Logic.generateQuestion(enemy.difficulty, Math.random, null, battle.questionSpec);
     renderBattle();
     startRoundTimer();
     if (battle.combo > 0) setFeedback(`さいしょから コンボ${battle.combo}！ こたえを えらぼう！`, 'good');
@@ -1415,6 +1418,14 @@
     return `<span class="dot-group ${second ? 'second' : ''}" aria-hidden="true">${'<span class="dot"></span>'.repeat(count)}</span>`;
   }
 
+  // Subtraction dots: show all a dots, with the b dots being taken away
+  // faded and crossed out so the remaining answer dots stand out.
+  function subtractionDotsHtml(a, b) {
+    const kept = '<span class="dot"></span>'.repeat(a - b);
+    const removed = '<span class="dot dot-removed"></span>'.repeat(b);
+    return `<span class="dot-group subtraction-dots" aria-hidden="true">${kept}${removed}</span>`;
+  }
+
   function renderBattle() {
     const current = profile();
     const enemy = battle.enemy;
@@ -1445,7 +1456,7 @@
             <div class="combo-badge" id="combo-badge"><span>コンボ</span><strong id="combo-count">0</strong><span id="special-ready" class="special-ready" hidden></span></div>
           </div>
         </section>
-        <section class="panel question-panel" aria-label="たしざんのもんだい">
+        <section class="panel question-panel" aria-label="けいさんのもんだい">
           <div id="battle-feedback" class="feedback" aria-live="polite">こたえを えらぼう！</div>
           <div id="problem" class="problem"></div>
           <div id="dots" class="dots-row"></div>
@@ -1522,10 +1533,15 @@
   function renderQuestion() {
     if (!battle) return;
     const question = battle.question;
-    document.getElementById('problem').textContent = `${question.a} + ${question.b} = ?`;
-    document.getElementById('dots').innerHTML = question.showDots
-      ? `${dotsHtml(question.a, false)}<span class="dot-plus">+</span>${dotsHtml(question.b, true)}`
-      : '';
+    const operator = question.operation === 'sub' ? '−' : '+';
+    const problem = document.getElementById('problem');
+    problem.innerHTML = `${question.a} <span class="problem-operator ${question.operation === 'sub' ? 'operator-sub' : 'operator-add'}" aria-hidden="true">${operator}</span> ${question.b} = ?`;
+    problem.setAttribute('aria-label', `${question.a} ${question.operation === 'sub' ? 'ひく' : 'たす'} ${question.b} は いくつ？`);
+    document.getElementById('dots').innerHTML = !question.showDots
+      ? ''
+      : question.operation === 'sub'
+        ? subtractionDotsHtml(question.a, question.b)
+        : `${dotsHtml(question.a, false)}<span class="dot-plus">+</span>${dotsHtml(question.b, true)}`;
     const choices = document.getElementById('choices');
     // Hint glasses fade out one wrong answer so the choice is easier.
     const fadedChoice = battle.hint
@@ -1542,7 +1558,7 @@
 
   function nextQuestion() {
     battle.previousQuestion = battle.question;
-    battle.question = Logic.generateQuestion(battle.enemy.difficulty, Math.random, battle.previousQuestion);
+    battle.question = Logic.generateQuestion(battle.enemy.difficulty, Math.random, battle.previousQuestion, battle.questionSpec);
     battle.locked = false;
     setFeedback('こたえを えらぼう！', '');
     renderQuestion();
@@ -1621,6 +1637,7 @@
       bestComboBefore: current.records.bestCombo,
       question: null,
       previousQuestion: null,
+      questionSpec: Logic.questionSpecForFree(enemy.difficulty),
       locked: false,
       timerId: null,
       roundStartedAt: 0,
@@ -1628,7 +1645,7 @@
       pausedTotal: 0,
       finished: false
     };
-    battle.question = Logic.generateQuestion(enemy.difficulty, Math.random, null);
+    battle.question = Logic.generateQuestion(enemy.difficulty, Math.random, null, battle.questionSpec);
     renderBattle();
     startRoundTimer();
   }

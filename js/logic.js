@@ -31,8 +31,8 @@
     return result;
   }
 
-  function sameOrReverse(a, b, previous) {
-    if (!previous) return false;
+  function sameOrReverse(a, b, operation, previous) {
+    if (!previous || previous.operation !== operation) return false;
     return (a === previous.a && b === previous.b) ||
       (a === previous.b && b === previous.a);
   }
@@ -45,45 +45,107 @@
     return shuffle([answer, answer + offsets[0], answer + offsets[1]], rng);
   }
 
-  function generateQuestion(difficulty, rng, previous) {
+  // Question plan for one battle. operation is 'add', 'sub', or 'mixed'
+  // (addition and subtraction shuffled together); carry/borrow say
+  // whether carrying addition / borrowing subtraction may appear.
+  // Areas own the operation (forest = addition, cave = subtraction,
+  // volcano = mixed); free battle only picks a difficulty and the
+  // operation is random.
+  function questionSpecForArea(areaId, nodeType) {
+    const area = Data.areaById(areaId);
+    if (area.operation === 'sub') {
+      // Cave: plain enemies stay within 10 without borrowing; the
+      // strong enemy and the boss use borrowing subtraction.
+      return { operation: 'sub', carry: false, borrow: nodeType === 'strong' || nodeType === 'boss' };
+    }
+    if (area.operation === 'mixed') {
+      return { operation: 'mixed', carry: true, borrow: true };
+    }
+    return { operation: 'add', carry: false, borrow: false };
+  }
+
+  function questionSpecForFree(difficulty) {
+    const hard = difficulty === 'HARD';
+    return { operation: 'mixed', carry: hard, borrow: hard };
+  }
+
+  function generateAddition(difficulty, carry, random) {
+    if (carry) {
+      // One-digit + one-digit with carrying. Answers 11-14 are weighted
+      // more heavily so December first-graders meet gentler carries first.
+      const answer = weightedPick([
+        { value: 11, weight: 5 }, { value: 12, weight: 5 },
+        { value: 13, weight: 4 }, { value: 14, weight: 4 },
+        { value: 15, weight: 3 }, { value: 16, weight: 2 },
+        { value: 17, weight: 1 }, { value: 18, weight: 1 }
+      ], random);
+      const minA = Math.max(2, answer - 9);
+      const maxA = Math.min(9, answer - 2);
+      const a = minA + Math.floor(random() * (maxA - minA + 1));
+      return { a, b: answer - a, answer };
+    }
+    const weights = difficulty === 'NORMAL'
+      ? [0, 0, 1, 1, 2, 3, 5, 5, 5, 4, 4]
+      : [0, 0, 1, 3, 4, 4, 4, 3, 3, 1, 1];
+    const answer = weightedPick(
+      weights.map((weight, value) => ({ value, weight })).filter((item) => item.weight > 0),
+      random
+    );
+    const a = 1 + Math.floor(random() * (answer - 1));
+    return { a, b: answer - a, answer };
+  }
+
+  function generateSubtraction(difficulty, borrow, random) {
+    if (borrow) {
+      // 11-18 minus a one-digit number, always borrowing. Answers 5-9
+      // are weighted more heavily, mirroring the gentler carries.
+      const answer = weightedPick([
+        { value: 2, weight: 1 }, { value: 3, weight: 2 },
+        { value: 4, weight: 3 }, { value: 5, weight: 5 },
+        { value: 6, weight: 5 }, { value: 7, weight: 4 },
+        { value: 8, weight: 4 }, { value: 9, weight: 3 }
+      ], random);
+      const pairs = [];
+      for (let b = 2; b <= 9; b += 1) {
+        const a = answer + b;
+        if (a >= 11 && a <= 18 && a % 10 < b) pairs.push({ a, b, answer });
+      }
+      return pairs[Math.floor(random() * pairs.length)];
+    }
+    // Within 10, no borrowing, and the answer is never 0.
+    const weights = difficulty === 'NORMAL'
+      ? [0, 1, 2, 3, 4, 5, 5, 4, 3, 2]
+      : [0, 1, 3, 4, 4, 4, 3, 2, 1, 1];
+    const answer = weightedPick(
+      weights.map((weight, value) => ({ value, weight })).filter((item) => item.weight > 0),
+      random
+    );
+    const b = 1 + Math.floor(random() * (10 - answer));
+    return { a: answer + b, b, answer };
+  }
+
+  function generateQuestion(difficulty, rng, previous, spec) {
     const random = typeof rng === 'function' ? rng : Math.random;
-    let a = 1;
-    let b = 1;
+    const plan = spec || { operation: 'add', carry: difficulty === 'HARD', borrow: false };
+    let question = null;
 
     for (let attempt = 0; attempt < 80; attempt += 1) {
-      if (difficulty === 'HARD') {
-        // One-digit + one-digit with carrying. Answers 11-14 are weighted
-        // more heavily so December first-graders meet gentler carries first.
-        const answer = weightedPick([
-          { value: 11, weight: 5 }, { value: 12, weight: 5 },
-          { value: 13, weight: 4 }, { value: 14, weight: 4 },
-          { value: 15, weight: 3 }, { value: 16, weight: 2 },
-          { value: 17, weight: 1 }, { value: 18, weight: 1 }
-        ], random);
-        const minA = Math.max(2, answer - 9);
-        const maxA = Math.min(9, answer - 2);
-        a = minA + Math.floor(random() * (maxA - minA + 1));
-        b = answer - a;
-      } else {
-        const weights = difficulty === 'NORMAL'
-          ? [0, 0, 1, 1, 2, 3, 5, 5, 5, 4, 4]
-          : [0, 0, 1, 3, 4, 4, 4, 3, 3, 1, 1];
-        const answer = weightedPick(
-          weights.map((weight, value) => ({ value, weight })).filter((item) => item.weight > 0),
-          random
-        );
-        a = 1 + Math.floor(random() * (answer - 1));
-        b = answer - a;
-      }
-      if (!sameOrReverse(a, b, previous)) break;
+      const operation = plan.operation === 'mixed'
+        ? (random() < 0.5 ? 'add' : 'sub')
+        : plan.operation;
+      const generated = operation === 'sub'
+        ? generateSubtraction(difficulty, plan.borrow, random)
+        : generateAddition(difficulty, plan.carry, random);
+      question = { ...generated, operation };
+      if (!sameOrReverse(question.a, question.b, operation, previous)) break;
     }
 
-    const answer = a + b;
     return {
-      a,
-      b,
-      answer,
-      choices: makeChoices(answer, random),
+      a: question.a,
+      b: question.b,
+      operation: question.operation,
+      answer: question.answer,
+      choices: makeChoices(question.answer, random),
       difficulty,
       showDots: difficulty === 'EASY'
     };
@@ -488,6 +550,8 @@
   return {
     clamp,
     generateQuestion,
+    questionSpecForArea,
+    questionSpecForFree,
     makeChoices,
     attackComboForMiss,
     attackComboForTimeUp,
