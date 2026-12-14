@@ -1243,14 +1243,14 @@
   // Forge screen: items -> forge rank -> unowned weapons only.
   // Owned weapons live in the collection screen; the forge is for
   // unlocking new weapons and raising the shared forge rank.
-  function renderUpgrade(message, success) {
+  function renderUpgrade() {
     const current = profile();
     if (!current) { renderProfiles(); return; }
     const freeRarity = Logic.standardRarity(current.forgeRank);
     const forgeCost = Logic.forgeRankCost(current.forgeRank);
     const canForge = Boolean(forgeCost && current.stones >= forgeCost);
-    const nextFreeRarity = Logic.standardRarity(Math.min(5, current.forgeRank + 1));
     const lockedWeapons = Data.WEAPONS.filter((weapon) => !current.unlockedWeapons[weapon.id]);
+    const exchangeRates = Data.STONE_EXCHANGE_RATES;
 
     screens.upgrade.innerHTML = `
       <div class="upgrade-shell">
@@ -1264,12 +1264,6 @@
           <span class="resource-pill">💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${current.stones}</span>
           ${materialSummary(current)}
         </div>
-        ${message && !success ? `<div class="unlock-banner">${escapeHtml(message)}</div>` : ''}
-        ${success ? `
-          <div class="enhance-success" role="status">
-            <strong>✨ ${escapeHtml(success.title)}</strong>
-            <span>${escapeHtml(success.detail)}</span>
-          </div>` : ''}
       </section>
       <section class="panel forge-rank-panel" aria-label="かじやランク">
         <div class="forge-rank-copy">
@@ -1280,9 +1274,26 @@
             ? `<p class="cost-line"><strong>ひつようなもの：</strong> 💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${forgeCost}こ（いま ${current.stones}こ）</p>`
             : '<div class="unlock-banner">かじやランクは さいこうだよ！</div>'}
         </div>
+        ${forgeCost ? `
         <button id="forge-rank-up" class="btn btn-gold forge-rank-button ${canForge ? 'enhance-ready' : ''}" ${canForge ? '' : 'disabled'}>
-          ${forgeCost ? (canForge ? '🔨 かじやランクを あげる！' : 'きょうかせきが たりないよ') : 'ランクMAX'}
-        </button>
+          ${canForge ? '🔨 かじやランクを あげる！' : 'きょうかせきが たりないよ'}
+        </button>` : `
+        <div class="stone-exchange" aria-label="きょうかせきの こうかんしょ">
+          <h3 class="stone-exchange-title">🔁 きょうかせき こうかんしょ</h3>
+          <p class="stone-exchange-note">あまった 💎きょうかせきを こうかんできるよ。（いま ${current.stones}こ）</p>
+          <div class="stone-exchange-grid">
+            <button class="btn btn-gold stone-exchange-button" data-exchange-coins="1" ${current.stones >= 1 ? '' : 'disabled'}>
+              💎 1こ → 🪙 ${exchangeRates.coinsPerStone}コイン
+            </button>
+            <button class="btn btn-gold stone-exchange-button" data-exchange-coins="5" ${current.stones >= 5 ? '' : 'disabled'}>
+              💎 5こ → 🪙 ${exchangeRates.coinsPerStone * 5}コイン
+            </button>
+            ${Data.MATERIALS.map((material) => `
+            <button class="btn btn-gold stone-exchange-button" data-exchange-material="${material.id}" ${current.stones >= exchangeRates.stonesPerMaterial ? '' : 'disabled'}>
+              💎 ${exchangeRates.stonesPerMaterial}こ → ${material.icon} ${material.name} 1こ（いま ${Logic.materialCount(current, material.id)}こ）
+            </button>`).join('')}
+          </div>
+        </div>`}
       </section>
       <section class="panel forge-unlock-panel" aria-label="まだ かいほうしていないぶき">
         <h2 class="section-title forge-section-title">あたらしいぶきの かいほう</h2>
@@ -1324,10 +1335,8 @@
         current.equippedWeaponId = weapon.id;
         persist();
         Audio.levelUp();
-        renderUpgrade(null, {
-          title: `${weapon.name}を かいほうした！`,
-          detail: 'ぼうけんと フリーバトルで つかえるよ。'
-        });
+        renderUpgrade();
+        showToast(`✨ ${weapon.name}を かいほうした！ ぼうけんと フリーバトルで つかえるよ。`);
       });
     });
     const forgeButton = document.getElementById('forge-rank-up');
@@ -1339,19 +1348,37 @@
         current.forgeRank = Math.min(5, current.forgeRank + 1);
         persist();
         Audio.enhance();
-        renderUpgrade(null, {
-          title: `かじやランク ${current.forgeRank} になった！`,
-          detail: '★がおおいぶきが でやすくなったよ。'
-        });
+        renderUpgrade();
+        showToast(current.forgeRank >= 5
+          ? '✨ かじやランク 5 になった！ きょうかせき こうかんしょが つかえるよ。'
+          : `✨ かじやランク ${current.forgeRank} になった！ ★がおおいぶきが でやすくなったよ。`);
       });
     }
+    screens.upgrade.querySelectorAll('[data-exchange-coins]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const result = Logic.exchangeStonesForCoins(current, Number(button.dataset.exchangeCoins));
+        if (!result) return;
+        persist();
+        Audio.enhance();
+        const scrollY = window.scrollY;
+        renderUpgrade();
+        window.scrollTo({ top: scrollY, behavior: 'auto' });
+        showToast(`🔁 💎${result.stones}こ → 🪙${result.coins}コインに こうかんしたよ！`);
+      });
+    });
+    screens.upgrade.querySelectorAll('[data-exchange-material]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const result = Logic.exchangeStonesForMaterial(current, button.dataset.exchangeMaterial);
+        if (!result) return;
+        persist();
+        Audio.enhance();
+        const scrollY = window.scrollY;
+        renderUpgrade();
+        window.scrollTo({ top: scrollY, behavior: 'auto' });
+        showToast(`🔁 💎${result.stones}こ → ${result.material.icon} ${result.material.name} 1こに こうかんしたよ！`);
+      });
+    });
     showScreen('upgrade');
-    if (success && window.innerWidth < 900) {
-      window.requestAnimationFrame(() => {
-        const banner = screens.upgrade.querySelector('.enhance-success');
-        if (banner) banner.scrollIntoView({ block: 'center', behavior: current.settings.animation ? 'smooth' : 'auto' });
-      });
-    }
   }
 
   // Collection screen: big weapon cards with a slot for every rarity.

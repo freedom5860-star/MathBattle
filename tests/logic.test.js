@@ -369,36 +369,57 @@ test('draft rarity is capped by collection best + 1, forge rank guarantees a cap
   }
 });
 
-test('reward choices are new weapon, rarity up, and a special item', () => {
+test('reward choices inherit rarity on switch and cap by area (balance A+B)', () => {
   const profile = Storage.createProfile('red');
   profile.unlockedWeapons.ice_lance = true;
   for (let seed = 1; seed <= 100; seed += 1) {
-    const choices = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 2 }, profile, false, seededRng(seed));
+    const choices = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 2 }, profile, false, seededRng(seed), 'forest');
     assert.deepEqual(choices.map((choice) => choice.kind), ['newWeapon', 'rarityUp', 'item']);
+    assert.equal(choices[0].rarity, 2, 'switching inherits the current rarity');
+    assert.notEqual(choices[0].weaponId, 'flame_sword');
     assert.equal(choices[1].rarity, 3);
     assert.ok(Data.ADVENTURE_ITEMS.some((item) => item.id === choices[2].itemId));
     assert.ok(profile.unlockedWeapons[choices[0].weaponId]);
   }
-  // Strong enemies guarantee a new weapon at least as rare as the current
-  // one, within that weapon's collection cap (best rarity + 1).
-  profile.collection.flame_sword.bestRarity = 4;
-  profile.collection.thunder_hammer.bestRarity = 4;
-  profile.collection.ice_lance.bestRarity = 4;
+  // Area caps: forest 3 / cave 4 / volcano 5.
+  assert.equal(Logic.areaRarityCap('forest'), 3);
+  assert.equal(Logic.areaRarityCap('cave'), 4);
+  assert.equal(Logic.areaRarityCap('volcano'), 5);
+  // At the area cap the forge slot becomes coins + a stone, and the
+  // switch candidate stays at the cap instead of exceeding it.
+  const capped = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 3 }, profile, true, seededRng(9), 'forest');
+  assert.equal(capped[0].rarity, 3);
+  assert.deepEqual(capped[1], { kind: 'capReward', coins: 30, stones: 1, rarity: 3 });
+  const cave = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 3 }, profile, false, seededRng(9), 'cave');
+  assert.equal(cave[1].kind, 'rarityUp');
+  assert.equal(cave[1].rarity, 4);
+  const volcanoMax = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 5 }, profile, false, seededRng(9), 'volcano');
+  assert.equal(volcanoMax[1].kind, 'capReward');
+  // A rarity above the area cap (old save) is treated as the cap.
+  const over = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 5 }, profile, false, seededRng(9), 'forest');
+  assert.equal(over[0].rarity, 3);
+  assert.equal(over[1].kind, 'capReward');
+});
+
+test('draft candidates respect the area rarity cap as well as the collection cap', () => {
+  const profile = Storage.createProfile('purple');
+  profile.unlockedWeapons.ice_lance = true;
+  profile.unlockedWeapons.star_staff = true;
+  profile.forgeRank = 5;
+  Object.values(profile.collection).forEach((entry) => { entry.bestRarity = 5; });
+  for (let seed = 1; seed <= 300; seed += 1) {
+    Logic.draftCandidates(profile, seededRng(seed), 'forest')
+      .forEach((item) => assert.ok(item.rarity <= 3, 'forest draft caps at 3'));
+    Logic.draftCandidates(profile, seededRng(seed), 'cave')
+      .forEach((item) => assert.ok(item.rarity <= 4, 'cave draft caps at 4'));
+  }
+  // Forge rank 3+ guarantee lands on the effective (area) cap.
+  profile.forgeRank = 3;
   for (let seed = 1; seed <= 100; seed += 1) {
-    const choices = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 3 }, profile, true, seededRng(seed));
-    assert.ok(choices[0].rarity >= 3);
-    assert.ok(choices[0].rarity <= 5);
+    const candidates = Logic.draftCandidates(profile, seededRng(seed), 'forest');
+    assert.ok(candidates.some((item) => item.rarity === 3), 'one candidate at the forest cap');
   }
-  // An unused weapon never appears above rarity 2, even from a strong enemy.
-  const fresh = Storage.createProfile('green');
-  fresh.unlockedWeapons.ice_lance = true;
-  fresh.forgeRank = 5;
-  for (let seed = 1; seed <= 200; seed += 1) {
-    const choices = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 4 }, fresh, true, seededRng(seed));
-    assert.ok(choices[0].rarity <= 2, 'unused weapons cap at rarity 2');
-  }
-  const maxed = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 5 }, profile, false, seededRng(9));
-  assert.equal(maxed[1].rarity, 5);
+  assert.equal(Logic.effectiveRarityCap(profile, 'ice_lance', 'forest'), 3);
 });
 
 test('corrupt save data recovers to a safe default', () => {
@@ -598,7 +619,7 @@ test('in-progress 0.2.0 adventure converts to weapon instance and items', () => 
     stepIndex: 99, phase: 'reward', pendingChoices: [{ kind: 'hacked' }],
     items: { barrier: -5 }
   });
-  assert.deepEqual(corrupt.weapon, { weaponId: 'flame_sword', rarity: 5 });
+  assert.deepEqual(corrupt.weapon, { weaponId: 'flame_sword', rarity: 3 }, 'forest area cap clamps rarity on load');
   assert.equal(corrupt.stepIndex, 0);
   assert.equal(corrupt.map[0][0].type, 'enemy');
   assert.equal(corrupt.map[0][0].maxHp, 60);
@@ -900,6 +921,64 @@ test('old saves keep weapons, collection, coins, stones, forge rank, and areas',
   assert.deepEqual(profile.materials, { forest_gem: 0, crystal_shard: 0, lava_crystal: 0 });
   assert.equal(Object.keys(profile.collection).length, 12);
   assert.equal(Logic.areaUnlocked(profile, 'volcano'), true);
+});
+
+test('per-area clear records do not grow on repeated save loads', () => {
+  const save = {
+    activeProfileId: 'a',
+    profiles: [{
+      id: 'a', color: 'blue',
+      records: {
+        adventureClears: 23, adventureBestStars: 3,
+        areas: {
+          forest: { clears: 12, bestStars: 3 },
+          cave: { clears: 8, bestStars: 2 },
+          volcano: { clears: 3, bestStars: 1 }
+        }
+      }
+    }]
+  };
+  const once = Storage.sanitizeSave(save);
+  const twice = Storage.sanitizeSave(once);
+  assert.deepEqual(twice.profiles[0].records.areas, save.profiles[0].records.areas);
+  assert.equal(twice.profiles[0].records.adventureClears, 23);
+});
+
+test('stone exchange shop opens only at max forge rank and trades at fixed rates', () => {
+  const profile = Storage.createProfile('blue');
+  profile.coins = 100;
+  profile.stones = 30;
+  profile.forgeRank = 4;
+  assert.equal(Logic.canExchangeStones(profile), false);
+  assert.equal(Logic.exchangeStonesForCoins(profile, 1), null);
+  assert.equal(Logic.exchangeStonesForMaterial(profile, 'forest_gem'), null);
+  assert.equal(profile.stones, 30);
+  assert.equal(profile.coins, 100);
+
+  profile.forgeRank = 5;
+  assert.equal(Logic.canExchangeStones(profile), true);
+  assert.deepEqual(Logic.exchangeStonesForCoins(profile, 1), { stones: 1, coins: 10 });
+  assert.equal(profile.stones, 29);
+  assert.equal(profile.coins, 110);
+  assert.deepEqual(Logic.exchangeStonesForCoins(profile, 5), { stones: 5, coins: 50 });
+  assert.equal(profile.stones, 24);
+  assert.equal(profile.coins, 160);
+
+  const materialResult = Logic.exchangeStonesForMaterial(profile, 'crystal_shard');
+  assert.equal(materialResult.stones, 10);
+  assert.equal(materialResult.material.id, 'crystal_shard');
+  assert.equal(profile.stones, 14);
+  assert.equal(Logic.materialCount(profile, 'crystal_shard'), 1);
+
+  // Not enough stones / unknown material / invalid counts change nothing.
+  assert.equal(Logic.exchangeStonesForCoins(profile, 15), null);
+  assert.equal(Logic.exchangeStonesForCoins(profile, 0), null);
+  assert.equal(Logic.exchangeStonesForMaterial(profile, 'moon_gem'), null);
+  profile.stones = 9;
+  assert.equal(Logic.exchangeStonesForMaterial(profile, 'forest_gem'), null);
+  assert.equal(profile.stones, 9);
+  assert.equal(profile.coins, 160);
+  assert.equal(Logic.materialCount(profile, 'forest_gem'), 0);
 });
 
 console.log(`\n${passed} tests passed.`);

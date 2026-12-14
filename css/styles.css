@@ -2647,3 +2647,28 @@ html { scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
   .home-tool-button span { font-size: .6rem; white-space: nowrap; }
   .adventure-operation-badge { white-space: nowrap; font-size: .84rem; }
 }
+
+/* ---- 0.7.1: stone exchange shop, phone battle spacing ---- */
+.stone-exchange { margin-top: 10px; }
+.stone-exchange-title { margin: 0 0 4px; font-size: 1.12rem; }
+.stone-exchange-note { margin: 0 0 10px; font-weight: 800; line-height: 1.5; }
+.stone-exchange-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 9px;
+}
+.stone-exchange-button {
+  min-height: 54px; padding: 10px 12px; font-size: 1rem; line-height: 1.35;
+  white-space: normal; overflow-wrap: anywhere;
+}
+
+/* Phones only: pull the enemy down-left and enlarge the hero a little
+   so the diagonal gap does not feel empty on tall narrow screens.
+   Tablet/PC placement is unchanged. */
+@media (max-width: 599px) {
+  .battle-hero { left: 1%; bottom: 0; width: min(246px, 60vw); }
+  .battle-enemy { right: 5%; top: 15%; width: min(196px, 47vw); }
+  .attack-slash, .attack-lightning { right: 7%; top: 104px; }
+  .damage-number { right: 14%; top: 106px; }
+}
+
+/* Toast sits above the sticky bottom action bars. */
+.toast { bottom: calc(96px + env(safe-area-inset-bottom)); }

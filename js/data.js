@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const APP_VERSION = '0.7.0';
+  const APP_VERSION = '0.7.1';
 
   const DIFFICULTY_MULTIPLIER = Object.freeze({
     EASY: 1.0,
@@ -144,6 +144,15 @@
   ]);
   // Index is the current forge rank (1-5); value is the stone cost to rank up.
   const FORGE_RANK_COSTS = Object.freeze([null, 2, 3, 5, 8]);
+
+  // Stone exchange shop, shown once the forge rank is maxed (5) so
+  // surplus stones from repeated adventures still have a use.
+  // 1 stone = 10 coins; 10 stones = 1 area material (a boss clear
+  // also grants 1 material, so the exchange is a slower shortcut).
+  const STONE_EXCHANGE_RATES = Object.freeze({
+    coinsPerStone: 10,
+    stonesPerMaterial: 10
+  });
 
   // Adventure areas. Enemy HP is lower than free battle so a normal fight
   // lasts about 1-2 rounds and the boss about 2-3 rounds at the 20-second
@@ -313,6 +322,7 @@
     RARITY_LABELS,
     FORGE_RARITY_WEIGHTS,
     FORGE_RANK_COSTS,
+    STONE_EXCHANGE_RATES,
     PROFILE_COLORS,
     AREAS,
     ADVENTURE,

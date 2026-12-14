@@ -364,6 +364,33 @@
     return Data.FORGE_RANK_COSTS[rank] || null;
   }
 
+  // Stone exchange shop: only after the forge rank is maxed, so stones
+  // keep their original purpose (raising the rank) until then.
+  function canExchangeStones(profile) {
+    return Boolean(profile && Math.floor(Number(profile.forgeRank) || 1) >= 5);
+  }
+
+  function exchangeStonesForCoins(profile, stoneCount) {
+    const count = Math.floor(Number(stoneCount) || 0);
+    if (!canExchangeStones(profile) || count < 1) return null;
+    if (Math.max(0, Math.floor(Number(profile.stones) || 0)) < count) return null;
+    const coins = count * Data.STONE_EXCHANGE_RATES.coinsPerStone;
+    profile.stones -= count;
+    profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0)) + coins;
+    return { stones: count, coins };
+  }
+
+  function exchangeStonesForMaterial(profile, materialId) {
+    const material = Data.materialById(materialId);
+    const cost = Data.STONE_EXCHANGE_RATES.stonesPerMaterial;
+    if (!canExchangeStones(profile) || !material) return null;
+    if (Math.max(0, Math.floor(Number(profile.stones) || 0)) < cost) return null;
+    if (!profile.materials) profile.materials = {};
+    profile.stones -= cost;
+    profile.materials[material.id] = materialCount(profile, material.id) + 1;
+    return { stones: cost, material };
+  }
+
   // Free battle uses a standard rarity derived from the forge rank, so the
   // permanent bonus is visible without any per-weapon grinding.
   function standardRarity(forgeRank) {
@@ -657,6 +684,9 @@
     draftCandidates,
     rewardChoices,
     forgeRankCost,
+    canExchangeStones,
+    exchangeStonesForCoins,
+    exchangeStonesForMaterial,
     standardRarity,
     scoreForBattle,
     stoneReward,
