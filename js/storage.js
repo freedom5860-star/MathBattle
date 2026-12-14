@@ -53,6 +53,7 @@
   }
 
   const ADVENTURE_NODE_TYPES = ['enemy', 'strong', 'treasure', 'rest', 'boss'];
+  const ADVENTURE_NODE_SCENES = ['river', 'bigTree', 'flowers', 'hill', 'pond', 'rocks', 'meadow', 'stump', 'castle'];
   const ITEM_IDS = Data.ADVENTURE_ITEMS.map((item) => item.id);
 
   function sanitizeAdventureNode(value, layer, slot, count) {
@@ -65,6 +66,9 @@
       id: typeof source.id === 'string' && source.id ? source.id.slice(0, 60) : `node-${layer}-${slot}-${type}`,
       layer,
       slot,
+      scene: ADVENTURE_NODE_SCENES.includes(source.scene)
+        ? source.scene
+        : (type === 'boss' ? 'castle' : ADVENTURE_NODE_SCENES[(layer * 3 + slot) % 8]),
       next: Array.isArray(source.next)
         ? source.next.filter((id) => typeof id === 'string').map((id) => id.slice(0, 60)).slice(0, 3)
         : [],
@@ -97,32 +101,60 @@
   // Repair edges so every node can reach the boss and nothing is stranded.
   // Legacy (<=0.3.0) maps were rows of two choices with no edges; they get
   // a restricted graph, with the already-walked history kept connected.
+  // Edges only join neighbouring slots and never cross each other.
   function repairAdventureEdges(map, history) {
-    const byId = new Map();
-    map.flat().forEach((node) => byId.set(node.id, node));
+    const slotPosition = (slot, count) => (slot + 0.5) / count;
+    const isNeighbour = (parent, parentCount, child, childCount) =>
+      Math.abs(slotPosition(parent, parentCount) - slotPosition(child, childCount)) <= 0.34;
     for (let layer = 0; layer < map.length - 1; layer += 1) {
       const from = map[layer];
       const to = map[layer + 1];
       const toIds = new Set(to.map((node) => node.id));
-      from.forEach((node) => {
-        node.next = [...new Set(node.next.filter((id) => toIds.has(id)))].slice(0, 2);
-      });
-      // Keep the walked route connected.
+      const kept = from.map((node) => [...new Set(node.next.filter((id) => toIds.has(id)))]);
+      from.forEach((node) => { node.next = []; });
+      const crossesExisting = (parentSlot, childSlot) => from.some((parent, slot) =>
+        parent.next.some((id) => {
+          const otherChild = to.findIndex((node) => node.id === id);
+          return (slot - parentSlot) * (otherChild - childSlot) < 0;
+        }));
+      const addEdge = (parent, child, force) => {
+        if (parent.next.includes(child.id) || parent.next.length >= 2) return false;
+        if (!force && crossesExisting(parent.slot, child.slot)) return false;
+        parent.next.push(child.id);
+        return true;
+      };
+      // Keep the walked route connected first.
       const walkedFrom = from.find((node) => history.includes(node.id));
       const walkedTo = to.find((node) => history.includes(node.id));
-      if (walkedFrom && walkedTo && !walkedFrom.next.includes(walkedTo.id)) {
-        walkedFrom.next = [walkedTo.id, ...walkedFrom.next].slice(0, 2);
-      }
-      // No dead ends.
-      from.forEach((node, slot) => {
-        if (!node.next.length) node.next = [to[Math.min(slot, to.length - 1)].id];
+      if (walkedFrom && walkedTo) addEdge(walkedFrom, walkedTo, true);
+      // Keep previously saved neighbouring edges where they do not cross.
+      from.forEach((parent, slot) => {
+        kept[slot].forEach((id) => {
+          const child = to.find((node) => node.id === id);
+          if (child && isNeighbour(slot, from.length, child.slot, to.length)) addEdge(parent, child);
+        });
+      });
+      // No dead ends: every parent leads somewhere neighbouring.
+      from.forEach((parent, slot) => {
+        if (parent.next.length) return;
+        const candidates = to
+          .filter((child) => isNeighbour(slot, from.length, child.slot, to.length))
+          .sort((a, b) => Math.abs(a.slot - slot) - Math.abs(b.slot - slot));
+        for (const child of candidates) if (addEdge(parent, child)) break;
+        if (!parent.next.length) addEdge(parent, to[Math.min(slot, to.length - 1)], true);
       });
       // No orphans: every next-layer node needs an incoming edge.
-      to.forEach((child, slot) => {
-        if (!from.some((node) => node.next.includes(child.id))) {
-          const parent = from[Math.min(slot, from.length - 1)];
-          if (parent.next.length < 2) parent.next.push(child.id);
-          else parent.next[1] = child.id;
+      to.forEach((child) => {
+        if (from.some((parent) => parent.next.includes(child.id))) return;
+        const candidates = from
+          .filter((parent) => parent.next.length < 2
+            && isNeighbour(parent.slot, from.length, child.slot, to.length))
+          .sort((a, b) => Math.abs(a.slot - child.slot) - Math.abs(b.slot - child.slot));
+        for (const parent of candidates) if (addEdge(parent, child)) break;
+        if (!from.some((parent) => parent.next.includes(child.id))) {
+          const parent = from.find((item) => item.next.length < 2) || from[0];
+          if (parent.next.length >= 2) parent.next.pop();
+          addEdge(parent, child, true);
         }
       });
     }
@@ -162,7 +194,13 @@
     ];
   }
 
-  function sanitizeAdventure(value) {
+  function collectionRarityCap(collection, weaponId) {
+    const entry = collection && typeof collection === 'object' ? collection[weaponId] : null;
+    const best = entry ? safeNumber(entry.bestRarity, 0, 0, 5) : 0;
+    return Math.min(5, Math.max(2, best + 1));
+  }
+
+  function sanitizeAdventure(value, collection) {
     if (!value || typeof value !== 'object') return null;
     if (value.areaId !== 'forest') return null;
     const rawMap = Array.isArray(value.map) ? value.map : [];
@@ -231,6 +269,10 @@
     // Draft candidates never repeat a weapon type.
     draftCandidates = draftCandidates.filter((item, index) =>
       draftCandidates.findIndex((other) => other.weaponId === item.weaponId) === index);
+    // Candidates saved before the collection cap existed are capped too.
+    draftCandidates.forEach((item) => {
+      item.rarity = Math.min(item.rarity, collectionRarityCap(collection, item.weaponId));
+    });
     if (phase === 'draft' && !draftCandidates.length) {
       draftCandidates = [
         { weaponId: 'flame_sword', rarity: 1 },
@@ -240,6 +282,11 @@
     let pendingChoices = Array.isArray(value.pendingChoices)
       ? value.pendingChoices.map((choice) => sanitizeChoice(choice, weapon)).filter(Boolean).slice(0, 3)
       : [];
+    pendingChoices.forEach((choice) => {
+      if (choice.kind === 'newWeapon') {
+        choice.rarity = Math.min(choice.rarity, collectionRarityCap(collection, choice.weaponId));
+      }
+    });
     if (phase === 'reward' && pendingChoices.length < 3) {
       pendingChoices = defaultRewardChoices(weapon);
     }
@@ -378,7 +425,7 @@
         adventureClears: safeNumber(records.adventureClears, 0, 0, 999999),
         adventureBestStars: safeNumber(records.adventureBestStars, 0, 0, 3)
       },
-      adventure: sanitizeAdventure(value.adventure),
+      adventure: sanitizeAdventure(value.adventure, collection),
       settings: {
         sound: settings.sound !== false,
         animation: settings.animation !== false

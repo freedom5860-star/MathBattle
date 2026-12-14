@@ -1469,3 +1469,159 @@ body.no-animation .ember { display: none; }
 @media (max-width: 899px) {
   .adventure-layout .adventure-map-panel { padding-bottom: 88px; }
 }
+
+/* ===== 0.3.2: journey map, forge/zukan split, popover fixes ===== */
+/* Home: split forge/zukan entrances (layout itself awaits sample approval). */
+.adventure-main-copy .home-actions { grid-template-columns: repeat(4, 1fr); }
+.adventure-main-copy .home-actions .btn { min-width: 0; padding: 12px 4px; white-space: nowrap; }
+.adventure-start-button { white-space: normal; line-height: 1.35; }
+/* Popovers open inside the panel instead of above it, so they never
+   clip off the top of the screen. */
+.adventure-main-panel .home-popover {
+  top: 12px; bottom: auto; right: 12px;
+  max-height: calc(100% - 24px); overflow: auto;
+}
+@media (max-width: 899px) {
+  .adventure-main-copy .home-actions { grid-template-columns: 1fr 1fr; }
+  .adventure-main-copy .home-actions .btn:first-child { grid-column: auto; }
+  .adventure-main-panel .home-popover { top: auto; bottom: 18px; max-height: 62dvh; }
+}
+
+/* Journey map: scenery, footprints, walking hero, boss approach. */
+.adventure-terrain { isolation: isolate; }
+.terrain-sky {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(100deg, rgba(125,211,252,.34), rgba(253,224,71,.16) 52%, rgba(249,115,22,.28));
+  transition: opacity .6s ease;
+}
+.terrain-progress-0 .terrain-sky { opacity: .35; }
+.terrain-progress-1 .terrain-sky { opacity: .5; }
+.terrain-progress-2 .terrain-sky { opacity: .68; }
+.terrain-progress-3 .terrain-sky { opacity: .86; }
+.terrain-progress-4 .terrain-sky, .terrain-progress-5 .terrain-sky { opacity: 1; }
+.terrain-castle {
+  position: absolute; right: 1.5%; top: 4%; z-index: 0; pointer-events: none;
+  font-size: 3.4rem; opacity: .34; filter: drop-shadow(0 8px 14px rgba(0,0,0,.5));
+  transition: opacity .6s ease, transform .6s ease;
+}
+.terrain-progress-3 .terrain-castle { opacity: .55; transform: scale(1.12); }
+.terrain-progress-4 .terrain-castle, .terrain-progress-5 .terrain-castle { opacity: .85; transform: scale(1.28); }
+.adventure-path { z-index: 1; }
+.map-scene {
+  position: absolute; left: 50%; top: 50%; z-index: -1;
+  transform: translate(-50%, -118%);
+  font-size: 2.1rem; line-height: 1; opacity: .92;
+  filter: drop-shadow(0 5px 7px rgba(0,0,0,.45));
+  pointer-events: none;
+}
+.map-node.boss .map-scene { font-size: 2.9rem; transform: translate(-50%, -128%); }
+.map-footprint {
+  position: absolute; left: var(--x); top: var(--y); z-index: 2;
+  transform: translate(-50%, -50%) rotate(-18deg);
+  font-size: .82rem; opacity: .78; pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.5));
+}
+.map-footprint.step-b { transform: translate(-50%, -50%) rotate(14deg) scaleX(-1); }
+.map-hero-pin {
+  animation: map-hero-walk .95s ease-in-out both;
+}
+.map-hero-pin-inner {
+  display: inline-block;
+  animation: hero-pin-bounce 1.1s ease-in-out .95s infinite;
+}
+@keyframes map-hero-walk {
+  from { left: var(--from-x); top: var(--from-y); }
+  to { left: var(--x); top: var(--y); }
+}
+.node-result-message { white-space: pre-line; line-height: 1.75; }
+@media (max-width: 899px) {
+  .map-footprint { left: var(--mx); top: var(--my); }
+  .map-hero-pin { animation-name: map-hero-walk-mobile; }
+  @keyframes map-hero-walk-mobile {
+    from { left: var(--from-mx); top: var(--from-my); }
+    to { left: var(--mx); top: var(--my); }
+  }
+  .terrain-castle { right: 4%; top: auto; bottom: 2%; font-size: 2.7rem; }
+  .map-scene { font-size: 1.7rem; }
+}
+body.no-animation .map-hero-pin, body.no-animation .map-hero-pin-inner { animation: none; }
+
+/* Forge action bar now has four actions; zukan has two. */
+.upgrade-action-bar { grid-template-columns: 1fr 1fr 1.35fr 1fr; }
+.zukan-action-bar { grid-template-columns: 1fr 1fr; }
+@media (max-width: 899px) {
+  .upgrade-action-bar { grid-template-columns: 1fr 1fr; }
+  .zukan-action-bar { grid-template-columns: 1fr 1fr; }
+}
+
+/* Collection screen: big cards, big rarity slots. */
+.zukan-shell { display: grid; gap: 10px; }
+.zukan-head {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 16px; align-items: center;
+  padding: 14px 18px;
+}
+.zukan-head .section-title { margin-bottom: 4px; }
+.zukan-head p { margin: 0; font-weight: 800; line-height: 1.6; }
+.zukan-progress {
+  display: grid; justify-items: center; gap: 2px; min-width: 168px;
+  padding: 10px 16px; border-radius: 20px;
+  background: linear-gradient(180deg, #fffbeb, #fef3c7); border: 3px solid #f59e0b;
+}
+.zukan-progress strong { font-size: 1.7rem; line-height: 1.1; }
+.zukan-progress span { font-weight: 900; }
+.zukan-progress-track {
+  width: 100%; height: 14px; margin-top: 4px; border-radius: 999px;
+  background: #fde68a; overflow: hidden; border: 2px solid #fff;
+}
+.zukan-progress-fill { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #facc15); }
+.zukan-grid { display: grid; gap: 12px; }
+.zukan-card { padding: 14px 16px; }
+.zukan-card-main { display: grid; grid-template-columns: 128px minmax(0,1fr); gap: 14px; align-items: center; }
+.zukan-weapon-art { height: 128px; display: grid; place-items: center; }
+.zukan-weapon-art svg { height: 128px; width: auto; max-width: 100%; }
+.zukan-card-copy h2 { margin: 0 0 4px; font-size: 1.35rem; }
+.zukan-card-copy p { margin: 4px 0; font-weight: 800; line-height: 1.55; }
+.zukan-record-list { margin: 6px 0 0; }
+.zukan-locked .zukan-weapon-art { filter: grayscale(1) brightness(.6); opacity: .7; }
+.zukan-rarity-slots { margin-top: 10px; gap: 9px; }
+.zukan-rarity-slots .rarity-slot { flex: 1 1 0; width: auto; padding: 8px 2px 6px; border-radius: 18px; }
+.zukan-rarity-slots .rarity-slot-art { height: 72px; }
+.zukan-rarity-slots .rarity-slot-art svg { height: 72px; }
+.zukan-rarity-slots .rarity-slot-stars { font-size: .92rem; }
+@media (min-width: 900px) {
+  .zukan-grid { grid-template-columns: 1fr 1fr; }
+  .zukan-card-main { grid-template-columns: 112px minmax(0,1fr); }
+  .zukan-weapon-art { height: 112px; }
+  .zukan-weapon-art svg { height: 112px; }
+  .zukan-rarity-slots .rarity-slot-art { height: 62px; }
+  .zukan-rarity-slots .rarity-slot-art svg { height: 62px; }
+}
+@media (max-width: 899px) {
+  .zukan-head { grid-template-columns: 1fr; }
+  .zukan-progress { min-width: 0; }
+  .zukan-card-main { grid-template-columns: 96px minmax(0,1fr); gap: 10px; }
+  .zukan-weapon-art { height: 96px; }
+  .zukan-weapon-art svg { height: 96px; }
+  .zukan-rarity-slots .rarity-slot-art { height: 56px; }
+  .zukan-rarity-slots .rarity-slot-art svg { height: 56px; }
+}
+
+/* Scenery sits beside the node circle so landmarks read clearly. */
+.map-scene {
+  left: 92%; top: 2%; z-index: 0;
+  transform: translate(-50%, -50%);
+  font-size: 2.3rem; opacity: 1;
+}
+.map-node.boss .map-scene { display: none; }
+@media (max-width: 899px) { .map-scene { font-size: 1.8rem; } }
+
+/* 0.3.2 screenshot fixes: home entrances, start button, forge lists */
+.adventure-main-copy .home-actions { grid-template-columns: 1fr 1fr; gap: 9px; }
+.adventure-main-copy .home-actions .btn { min-height: 52px; font-size: 1rem; }
+.adventure-start-button { font-size: clamp(1.3rem, 2.7vw, 1.7rem); white-space: nowrap; }
+.upgrade-detail .benefit-list, .forge-weapon-list { display: block; }
+.upgrade-detail .benefit-list li, .forge-weapon-list li { margin: 2px 0; }
+@media (max-width: 899px) {
+  .adventure-start-button { white-space: normal; }
+  .adventure-main-copy .home-actions .btn { min-height: 46px; font-size: .92rem; }
+}

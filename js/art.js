@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.3.1';
+  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.3.2';
 
   // Layered hero composition:
   //   1. weapon layer (SVG today; can be swapped for a transparent weapon image)

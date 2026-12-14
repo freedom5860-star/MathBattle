@@ -137,15 +137,27 @@
     return Math.max(1, Math.floor(damage * difficultyMultiplier));
   }
 
-  function rollRarity(forgeRank, rng, bonus) {
+  // A weapon can appear at most one star above the best rarity recorded
+  // in the collection (unused weapons cap at 2), so high rarities are
+  // earned by using the weapon rather than appearing out of nowhere.
+  function rarityCapFor(profile, weaponId) {
+    const entry = profile && profile.collection ? profile.collection[weaponId] : null;
+    const best = entry ? Math.max(0, Math.floor(Number(entry.bestRarity) || 0)) : 0;
+    return clamp(Math.max(2, best + 1), 1, 5);
+  }
+
+  // Forge rank shifts the odds toward the cap; the cap itself comes from
+  // the collection record above.
+  function rollRarity(forgeRank, rng, bonus, cap) {
     const random = typeof rng === 'function' ? rng : Math.random;
     const rank = clamp(Math.floor(Number(forgeRank) || 1), 1, 5);
-    const weights = Data.FORGE_RARITY_WEIGHTS[rank - 1];
+    const limit = clamp(Math.floor(Number(cap) || 5), 1, 5);
+    const weights = Data.FORGE_RARITY_WEIGHTS[rank - 1].slice(0, limit);
     const rolled = weightedPick(
       weights.map((weight, index) => ({ value: index + 1, weight })).filter((item) => item.weight > 0),
       random
     );
-    return clampRarity(rolled + Math.max(0, Math.floor(bonus || 0)));
+    return Math.min(limit, clampRarity(rolled + Math.max(0, Math.floor(bonus || 0))));
   }
 
   function unlockedWeaponIds(profile) {
@@ -156,19 +168,29 @@
 
   // Adventure draft: up to three random candidates from the unlocked pool.
   // Each weapon type appears at most once, so while only the two starter
-  // weapons are unlocked the draft shows exactly two candidates.
+  // weapons are unlocked the draft shows exactly two candidates. From
+  // forge rank 3, one candidate is guaranteed to appear at its rarity cap
+  // so raising the forge rank is something the player can feel.
   function draftCandidates(profile, rng) {
     const random = typeof rng === 'function' ? rng : Math.random;
     const pool = shuffle(unlockedWeaponIds(profile), random);
     const forgeRank = profile && profile.forgeRank ? profile.forgeRank : 1;
-    return pool.slice(0, 3).map((weaponId) => ({
-      weaponId,
-      rarity: rollRarity(forgeRank, random)
-    }));
+    const candidates = pool.slice(0, 3).map((weaponId) => {
+      const cap = rarityCapFor(profile, weaponId);
+      return { weaponId, rarity: rollRarity(forgeRank, random, 0, cap), cap };
+    });
+    if (forgeRank >= 3 && candidates.length) {
+      const bestCap = Math.max(...candidates.map((item) => item.cap));
+      const guaranteed = candidates.filter((item) => item.cap === bestCap);
+      const pick = guaranteed[Math.floor(random() * guaranteed.length)];
+      pick.rarity = pick.cap;
+    }
+    return candidates.map(({ weaponId, rarity }) => ({ weaponId, rarity }));
   }
 
   // Reward after defeating an enemy: switch weapon / raise rarity / item.
-  // Strong enemies roll a better new weapon (rarity at least the current one).
+  // Strong enemies roll a better new weapon (at least the current rarity,
+  // within that weapon's collection cap).
   function rewardChoices(currentWeapon, profile, strong, rng) {
     const random = typeof rng === 'function' ? rng : Math.random;
     const pool = unlockedWeaponIds(profile);
@@ -179,8 +201,9 @@
       const others = pool.filter((id) => id !== newWeaponId);
       newWeaponId = others[Math.floor(random() * others.length)];
     }
-    let newRarity = rollRarity(forgeRank, random, strong ? 1 : 0);
-    if (strong) newRarity = Math.max(newRarity, currentRarity);
+    const cap = rarityCapFor(profile, newWeaponId);
+    let newRarity = rollRarity(forgeRank, random, strong ? 1 : 0, cap);
+    if (strong) newRarity = Math.min(cap, Math.max(newRarity, currentRarity));
     const item = Data.ADVENTURE_ITEMS[Math.floor(random() * Data.ADVENTURE_ITEMS.length)];
     return [
       { kind: 'newWeapon', weaponId: newWeaponId, rarity: newRarity },
@@ -230,59 +253,154 @@
     };
   }
 
-  function adventureNode(type, layer, slot, count) {
+  // Scenery gives each stop on the journey its own landmark.
+  const NODE_SCENES = ['river', 'bigTree', 'flowers', 'hill', 'pond', 'rocks', 'meadow', 'stump'];
+
+  function adventureNode(type, layer, slot, count, scene) {
     const base = Data.ADVENTURE.nodes[type];
     return Object.assign({}, base, {
       id: `node-${layer}-${slot}-${type}`,
       layer,
       slot,
+      scene: type === 'boss' ? 'castle' : (scene || NODE_SCENES[(layer * 3 + slot) % NODE_SCENES.length]),
       next: [],
       pos: nodePosition(layer, slot, count)
     });
   }
 
-  // Slay-the-Spire-style node graph: layers of 2 -> 3 -> 2 -> 3 nodes, then
-  // the boss. Each node links to only 1-2 nodes in the next layer, so the
-  // route you pick decides which later nodes you can reach at all. Every
-  // node has at least one outgoing and one incoming edge, so there are no
-  // dead ends and the boss is always reachable.
-  function generateAdventureMap(rng) {
-    const random = typeof rng === 'function' ? rng : Math.random;
-    const layerTypePools = [
-      [['enemy', 'treasure'], ['enemy', 'enemy'], ['enemy', 'rest'], ['enemy', 'strong']],
-      [['enemy', 'strong', 'treasure'], ['strong', 'rest', 'enemy'], ['enemy', 'treasure', 'strong']],
-      [['strong', 'rest'], ['enemy', 'treasure'], ['rest', 'strong'], ['enemy', 'strong']],
-      [['strong', 'enemy', 'rest'], ['enemy', 'strong', 'treasure'], ['rest', 'strong', 'enemy']]
-    ];
-    const layers = layerTypePools.map((pool, layer) => {
-      const types = shuffle(pool[Math.floor(random() * pool.length)], random);
-      return types.map((type, slot) => adventureNode(type, layer, slot, types.length));
-    });
-    layers.push([adventureNode('boss', 4, 0, 1)]);
-
+  // Edges only join neighbouring slots, so route lines never cross:
+  // in a 2 -> 3 transition the upper parent reaches slots 0-1 and the
+  // lower parent slots 1-2; in a 3 -> 2 transition the outer parents go
+  // straight across and only the middle parent may branch.
+  function generateEdges(layers, random) {
     for (let layer = 0; layer < layers.length - 1; layer += 1) {
       const from = layers[layer];
       const to = layers[layer + 1];
       const addEdge = (parent, child) => {
         if (!parent.next.includes(child.id)) parent.next.push(child.id);
       };
-      // Every child gets at least one parent (no orphan nodes), keeping
-      // each parent at two outgoing edges or fewer.
-      to.forEach((child) => {
-        const open = from.filter((parent) => parent.next.length < 2);
-        const pool = open.length ? open : from;
-        addEdge(pool[Math.floor(random() * pool.length)], child);
+      if (to.length === 1) {
+        from.forEach((parent) => addEdge(parent, to[0]));
+      } else if (from.length === 2 && to.length === 3) {
+        addEdge(from[0], to[0]);
+        addEdge(from[1], to[2]);
+        // The middle node is reached from one or both parents.
+        const middleFrom = random();
+        if (middleFrom < 0.4) addEdge(from[0], to[1]);
+        else if (middleFrom < 0.8) addEdge(from[1], to[1]);
+        else { addEdge(from[0], to[1]); addEdge(from[1], to[1]); }
+      } else if (from.length === 3 && to.length === 2) {
+        addEdge(from[0], to[0]);
+        addEdge(from[2], to[1]);
+        const middleTo = random();
+        if (middleTo < 0.4) addEdge(from[1], to[0]);
+        else if (middleTo < 0.8) addEdge(from[1], to[1]);
+        else { addEdge(from[1], to[0]); addEdge(from[1], to[1]); }
+      } else {
+        from.forEach((parent, slot) => addEdge(parent, to[Math.min(slot, to.length - 1)]));
+        to.forEach((child, slot) => {
+          if (!from.some((parent) => parent.next.includes(child.id))) {
+            addEdge(from[Math.min(slot, from.length - 1)], child);
+          }
+        });
+      }
+    }
+  }
+
+  const BATTLE_TYPES = ['enemy', 'strong'];
+
+  // Node-type rules that keep the route fair for a first-grader:
+  // - no rest among the first choices, and rest never follows rest
+  // - every set of choices ahead includes at least one battle
+  // - a strong enemy is never the only way forward
+  // - treasure and rest appear at most twice each
+  function mapTypesAreFair(layers) {
+    const flat = layers.slice(0, 4).flat();
+    if (layers[0].some((node) => node.type === 'rest')) return false;
+    const treasureCount = flat.filter((node) => node.type === 'treasure').length;
+    const restCount = flat.filter((node) => node.type === 'rest').length;
+    if (treasureCount < 1 || treasureCount > 2) return false;
+    if (restCount < 1 || restCount > 2) return false;
+    if (!layers[0].some((node) => BATTLE_TYPES.includes(node.type))) return false;
+    if (layers[0].every((node) => node.type === 'strong')) return false;
+    const byId = new Map(layers.flat().map((node) => [node.id, node]));
+    for (const node of layers.slice(0, 3).flat()) {
+      const next = node.next.map((id) => byId.get(id)).filter(Boolean);
+      if (!next.some((child) => BATTLE_TYPES.includes(child.type))) return false;
+      if (next.every((child) => child.type === 'strong')) return false;
+      if (node.type === 'rest' && next.some((child) => child.type === 'rest')) return false;
+    }
+    return true;
+  }
+
+  // Slay-the-Spire-style node graph: layers of 2 -> 3 -> 2 -> 3 nodes, then
+  // the boss. Each node links to only 1-2 neighbouring nodes in the next
+  // layer, so the route you pick decides which later nodes you can reach
+  // at all, and route lines never cross. Every node has at least one
+  // outgoing and one incoming edge, so there are no dead ends and the
+  // boss is always reachable.
+  function generateAdventureMap(rng) {
+    const random = typeof rng === 'function' ? rng : Math.random;
+    const layerSizes = [2, 3, 2, 3];
+    const scenes = shuffle(NODE_SCENES.concat(NODE_SCENES), random);
+    let sceneIndex = 0;
+    const layers = layerSizes.map((count, layer) =>
+      Array.from({ length: count }, (_, slot) =>
+        adventureNode('enemy', layer, slot, count, scenes[sceneIndex++])));
+    layers.push([adventureNode('boss', 4, 0, 1)]);
+    generateEdges(layers, random);
+
+    const pickType = (layer) => {
+      const roll = random();
+      if (layer === 0) {
+        if (roll < 0.55) return 'enemy';
+        if (roll < 0.75) return 'treasure';
+        return 'strong';
+      }
+      // Layer 2 nodes are the only way forward for the outer layer-1
+      // nodes, so they are usually plain enemies.
+      if (layer === 2) {
+        if (roll < 0.72) return 'enemy';
+        if (roll < 0.82) return 'strong';
+        if (roll < 0.91) return 'treasure';
+        return 'rest';
+      }
+      if (roll < 0.42) return 'enemy';
+      if (roll < 0.62) return 'strong';
+      if (roll < 0.81) return 'treasure';
+      return 'rest';
+    };
+    // Rejection-sample node types until the fairness rules hold. The
+    // fallback pattern below satisfies them for every edge shape the
+    // neighbouring-slot generator can produce.
+    let assigned = false;
+    for (let attempt = 0; attempt < 3000 && !assigned; attempt += 1) {
+      layers.slice(0, 4).flat().forEach((node) => {
+        const type = pickType(node.layer);
+        Object.assign(node, Data.ADVENTURE.nodes[type], { type });
+        node.id = `node-${node.layer}-${node.slot}-${type}`;
       });
-      // Every parent gets at least one child (no dead ends).
-      from.forEach((parent) => {
-        if (!parent.next.length) addEdge(parent, to[Math.floor(random() * to.length)]);
-      });
-      // A few extra edges create merging routes, capped at two per node.
-      from.forEach((parent) => {
-        if (parent.next.length < 2 && to.length > 1 && random() < 0.45) {
-          addEdge(parent, to[Math.floor(random() * to.length)]);
-        }
-      });
+      // Ids changed with the types, so rebuild edges before checking.
+      layers.flat().forEach((node) => { node.next = []; });
+      generateEdges(layers, random);
+      assigned = mapTypesAreFair(layers);
+    }
+    if (!assigned) {
+      // Middle slots are never the only way forward, so treasure/rest
+      // placed there keep a battle among the choices for every shape.
+      const fallback = [
+        ['enemy', 'enemy'],
+        ['enemy', 'treasure', 'enemy'],
+        ['enemy', 'enemy'],
+        ['enemy', 'rest', 'enemy']
+      ];
+      layers.slice(0, 4).forEach((row, layer) => row.forEach((node, slot) => {
+        const type = fallback[layer][slot];
+        Object.assign(node, Data.ADVENTURE.nodes[type], { type });
+        node.id = `node-${layer}-${slot}-${type}`;
+      }));
+      layers.flat().forEach((node) => { node.next = []; });
+      generateEdges(layers, random);
     }
     return layers;
   }
@@ -342,6 +460,7 @@
     weaponAttack,
     calculateDamage,
     rollRarity,
+    rarityCapFor,
     unlockedWeaponIds,
     draftCandidates,
     rewardChoices,

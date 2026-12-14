@@ -19,6 +19,7 @@
     profile: document.getElementById('screen-profile'),
     home: document.getElementById('screen-home'),
     upgrade: document.getElementById('screen-upgrade'),
+    zukan: document.getElementById('screen-zukan'),
     battle: document.getElementById('screen-battle'),
     result: document.getElementById('screen-result'),
     adventure: document.getElementById('screen-adventure'),
@@ -296,11 +297,12 @@
               ? `🌲 ぼうけんの つづき（${adventureStep}／5）`
               : '🌲 ぼうけん スタート！'}</button>
             <div class="home-actions">
-              <button id="open-upgrade" class="btn btn-gold ${forgeReady ? 'enhance-ready' : ''}">🔨 かじや・ずかん${forgeReady ? '<span class="notice-dot">!</span>' : ''}</button>
+              <button id="open-upgrade" class="btn btn-gold ${forgeReady ? 'enhance-ready' : ''}">🔨 かじや${forgeReady ? '<span class="notice-dot">!</span>' : ''}</button>
+              <button id="open-zukan" class="btn btn-gold">📖 ぶきずかん</button>
               <button id="toggle-records" class="btn">🏆 きろく</button>
               <button id="toggle-settings" class="btn">⚙️ せってい</button>
             </div>
-            <p class="muted small">かじやランク ${current.forgeRank}：ぼうけんのぶきこうほが よくなるよ</p>
+            <p class="muted small">かじやランク ${current.forgeRank}：ぼうけんのぶきこうほで ★がおおいぶきが でやすくなるよ</p>
           </div>
           <div id="records-panel" class="home-popover" hidden>
             <h3>きろく</h3>
@@ -396,6 +398,10 @@
       upgradeWeaponId = current.equippedWeaponId;
       renderUpgrade();
     });
+    document.getElementById('open-zukan').addEventListener('click', () => {
+      Audio.unlock(); Audio.click();
+      renderZukan();
+    });
     const recordsPanel = document.getElementById('records-panel');
     const settingsPanel = document.getElementById('settings-panel');
     document.getElementById('toggle-records').addEventListener('click', () => {
@@ -406,13 +412,6 @@
       settingsPanel.hidden = !settingsPanel.hidden;
       if (!settingsPanel.hidden) recordsPanel.hidden = true;
     });
-    // Clicking anywhere outside an open popover (and its toggle) closes it.
-    screens.home.onclick = (event) => {
-      if (recordsPanel.hidden && settingsPanel.hidden) return;
-      if (event.target.closest('#records-panel, #settings-panel, #toggle-records, #toggle-settings')) return;
-      recordsPanel.hidden = true;
-      settingsPanel.hidden = true;
-    };
     document.getElementById('setting-sound').addEventListener('change', (event) => {
       current.settings.sound = event.target.checked;
       persist(); applySettings();
@@ -496,6 +495,11 @@
 
   // One round map node. Reachable nodes glow, visited nodes turn green,
   // and nodes the chosen route has cut off are dimmed.
+  const SCENE_ART = {
+    river: '🌊', bigTree: '🌳', flowers: '🌸', hill: '⛰️',
+    pond: '🪷', rocks: '🪨', meadow: '🌻', stump: '🪵', castle: '🏰'
+  };
+
   function adventureMapNode(node, adventure, reachableNow, reachableEver) {
     const visited = adventure.history.includes(node.id);
     const isCurrent = adventure.currentNodeId === node.id;
@@ -511,6 +515,7 @@
         ${canGo ? '' : 'disabled'}
         aria-label="${escapeHtml(node.label)} ${escapeHtml(node.description)} ごほうび ${escapeHtml(nodeRewardText(node))}${canGo ? ' ここへすすめる' : ''}">
         ${isCurrent ? '<span class="map-hero-marker" aria-hidden="true">🧭</span>' : ''}
+        <span class="map-scene scene-${escapeHtml(node.scene || 'meadow')}" aria-hidden="true">${SCENE_ART[node.scene] || '🌿'}</span>
         <span class="map-node-circle">${art}</span>
         <span class="map-node-label">${escapeHtml(node.label)}</span>
         <span class="map-node-desc">${escapeHtml(node.description)}</span>
@@ -551,13 +556,35 @@
     });
     const currentNode = byId.get(adventure.currentNodeId);
     const heroPos = currentNode ? currentNode.pos : startPos;
+    // The hero walks in from the previous stop; footprints mark the
+    // route already travelled.
+    const historyNodes = adventure.history.map((id) => byId.get(id)).filter(Boolean);
+    const previousNode = historyNodes.length >= 2 ? historyNodes[historyNodes.length - 2] : null;
+    const fromPos = historyNodes.length ? (previousNode ? previousNode.pos : startPos) : heroPos;
+    let footprints = '';
+    const walkedStops = [startPos, ...historyNodes.map((node) => node.pos)];
+    for (let i = 0; i < walkedStops.length - 1; i += 1) {
+      const a = walkedStops[i];
+      const b = walkedStops[i + 1];
+      [0.32, 0.58, 0.82].forEach((t, index) => {
+        const x = a.x + (b.x - a.x) * t;
+        const y = a.y + (b.y - a.y) * t;
+        const mx = a.mx + (b.mx - a.mx) * t;
+        const my = a.my + (b.my - a.my) * t;
+        footprints += `<span class="map-footprint ${index % 2 ? 'step-b' : 'step-a'}" style="--x:${x}%;--y:${y}%;--mx:${mx}%;--my:${my}%" aria-hidden="true">👣</span>`;
+      });
+    }
+    const progress = currentNode ? currentNode.layer + 1 : 0;
     return `
-      <div class="adventure-terrain" role="group" aria-label="すすむみちをえらぶ">
+      <div class="adventure-terrain terrain-progress-${progress}" role="group" aria-label="すすむみちをえらぶ">
+        <span class="terrain-sky" aria-hidden="true"></span>
+        <span class="terrain-castle" aria-hidden="true">🏰</span>
         <svg class="adventure-path path-desktop" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${desktopLines}</svg>
         <svg class="adventure-path path-mobile" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${mobileLines}</svg>
+        ${footprints}
         <span class="map-start-marker" style="--x:${startPos.x}%;--y:${startPos.y}%;--mx:${startPos.mx}%;--my:${startPos.my}%" aria-hidden="true">🏁</span>
         ${adventure.map.flat().map((node) => adventureMapNode(node, adventure, reachableNow, reachableEver)).join('')}
-        <span class="map-hero-pin" style="--x:${heroPos.x}%;--y:${heroPos.y}%;--mx:${heroPos.mx}%;--my:${heroPos.my}%" aria-hidden="true">⭐</span>
+        <span class="map-hero-pin" style="--x:${heroPos.x}%;--y:${heroPos.y}%;--mx:${heroPos.mx}%;--my:${heroPos.my}%;--from-x:${fromPos.x}%;--from-y:${fromPos.y}%;--from-mx:${fromPos.mx}%;--from-my:${fromPos.my}%" aria-hidden="true"><span class="map-hero-pin-inner">⭐</span></span>
       </div>`;
   }
 
@@ -577,7 +604,7 @@
               <span class="draft-weapon-art">${Art.weaponSVG(weapon.id, { rarity: candidate.rarity })}</span>
               <strong>${weapon.icon} ${weapon.name}</strong>
               <span class="rarity-stars">${rarityStars(candidate.rarity)}</span>
-              <span>こうげきちから ${Logic.weaponAttack(weapon, candidate.rarity)}</span>
+              <span>こうげきりょく ${Logic.weaponAttack(weapon, candidate.rarity)}</span>
               <span class="small">${escapeHtml(weapon.specialDescription)}</span>
             </button>`;
           }).join('')}
@@ -591,7 +618,7 @@
     return `
       <section class="panel adventure-choice-panel" aria-labelledby="reward-choice-title">
         <h2 class="section-title" id="reward-choice-title">✨ ごほうびを えらぼう！</h2>
-        <p class="muted">いまのぶき：${escapeHtml(weaponInstanceLabel(adventure.weapon))}（こうげきちから ${currentAttack}）</p>
+        <p class="muted">いまのぶき：${escapeHtml(weaponInstanceLabel(adventure.weapon))}（こうげきりょく ${currentAttack}）</p>
         <div class="buff-choice-grid">
           ${adventure.pendingChoices.map((choice, index) => {
             if (choice.kind === 'newWeapon') {
@@ -604,7 +631,7 @@
                 <strong>あたらしいぶき</strong>
                 <span>${weapon.icon} ${weapon.name}</span>
                 <span class="rarity-stars">${rarityStars(choice.rarity)}</span>
-                <span>こうげきちから ${currentAttack} → ${attack}</span>
+                <span>こうげきりょく ${currentAttack} → ${attack}</span>
                 <span class="buff-stacks">${arrow}</span>
                 <span class="small">${escapeHtml(weapon.specialDescription)}</span>
               </button>`;
@@ -618,7 +645,7 @@
                 <strong>いまのぶきを きたえる</strong>
                 <span>${currentWeapon.icon} ${currentWeapon.name}</span>
                 <span class="rarity-stars">${rarityStars(adventure.weapon.rarity)} → ${rarityStars(choice.rarity)}</span>
-                <span>${maxed ? 'ほしは さいこうだよ！ コイン30こ もらえる' : `こうげきちから ${currentAttack} → ${attack} ⬆`}</span>
+                <span>${maxed ? 'ほしは さいこうだよ！ コイン30こ もらえる' : `こうげきりょく ${currentAttack} → ${attack} ⬆`}</span>
               </button>`;
             }
             const item = itemDefinition(choice.itemId);
@@ -711,7 +738,7 @@
           <div class="adventure-result-icon" aria-hidden="true">${adventure.lastNodeResult.type === 'treasure' ? '🎁' : '🌙'}</div>
           <div class="adventure-node-result-copy">
             <h2 class="section-title" id="node-result-title">${escapeHtml(adventure.lastNodeResult.title)}</h2>
-            <p>${escapeHtml(adventure.lastNodeResult.message)}</p>
+            <p class="node-result-message">${escapeHtml(adventure.lastNodeResult.message)}</p>
             <p class="muted small">${escapeHtml(nextDestinationText(adventure))}</p>
           </div>
           <button id="adventure-continue" class="btn btn-primary adventure-continue-btn">つぎへ すすむ ➜</button>
@@ -737,7 +764,7 @@
           <section class="panel adventure-hero-panel" aria-label="しゅじんこうとぶき">
             <div class="hero-art">${Art.heroSVG(weapon.id, { rarity: adventure.weapon.rarity, uid: 'adventure-hero' })}</div>
             <span class="equipped-label">${escapeHtml(weapon.name)} ${rarityStars(adventure.weapon.rarity)}</span>
-            <p class="stat-line">こうげきちから ${Logic.weaponAttack(weapon, adventure.weapon.rarity)}</p>
+            <p class="stat-line">こうげきりょく ${Logic.weaponAttack(weapon, adventure.weapon.rarity)}</p>
             <div class="adventure-buff-box">
               <strong>もっているアイテム</strong>
               <p>${escapeHtml(adventureItemSummary(adventure))}</p>
@@ -802,13 +829,13 @@
         } else {
           adventure.items.hintGlasses += 1;
           adventure.items.nextStartCombo += 2;
-          mainReward = 'ヒントのめがねを もらった！ つぎのたたかいで まちがいのこたえが1つ うすくなるよ。さいしょから コンボ2！';
+          mainReward = '👓 ヒントのめがねを 1こ もらったよ\n⭐ つぎのたたかいは さいしょから コンボ2！';
         }
         grantAdventureRewards(current, adventure, { coins: node.coins, stones: node.stones });
         adventure.lastNodeResult = {
           type: 'treasure',
           title: 'たからばこを あけた！',
-          message: `${mainReward} おまけに コイン${node.coins}こと きょうかせき${node.stones}こも てにいれたよ。`
+          message: `${mainReward}\nおまけに コイン${node.coins}こと きょうかせき${node.stones}こも てにいれたよ。`
         };
         Audio.enhance();
       } else {
@@ -817,7 +844,7 @@
         adventure.lastNodeResult = {
           type: 'rest',
           title: 'きのしたで ひとやすみ',
-          message: 'ヒントのめがねを1こもらったよ。つぎのたたかいで まちがいのこたえが1つ うすくなるよ。さいしょから コンボ2！'
+          message: '👓 ヒントのめがねを 1こ もらったよ\n⭐ つぎのたたかいは さいしょから コンボ2！'
         };
         Audio.levelUp();
       }
@@ -1019,7 +1046,8 @@
           ${result.canForge ? '<div class="unlock-banner">🔨 きょうかせきで かじやランクをあげられるよ！</div>' : ''}
           <div class="button-row result-actions">
             <button id="adventure-result-again" class="btn btn-adventure">🌲 もういちどぼうけん</button>
-            <button id="adventure-result-upgrade" class="btn btn-gold ${(result.canUnlock || result.canForge) ? 'enhance-ready' : ''}">🔨 かじや・ずかん</button>
+            <button id="adventure-result-upgrade" class="btn btn-gold ${(result.canUnlock || result.canForge) ? 'enhance-ready' : ''}">🔨 かじや</button>
+            <button id="adventure-result-zukan" class="btn btn-gold">📖 ぶきずかん</button>
             <button id="adventure-result-home" class="btn">ホームへ</button>
           </div>
         </div>
@@ -1034,6 +1062,10 @@
       Audio.click();
       renderUpgrade();
     });
+    document.getElementById('adventure-result-zukan').addEventListener('click', () => {
+      Audio.click();
+      renderZukan();
+    });
     document.getElementById('adventure-result-home').addEventListener('click', () => {
       Audio.click();
       renderHome();
@@ -1041,6 +1073,8 @@
     showScreen('adventureResult');
   }
 
+  // Forge screen: unlock weapons, raise the forge rank, choose the
+  // free-battle weapon. The collection itself lives on its own screen.
   function renderUpgrade(message, success) {
     const current = profile();
     if (!current) { renderProfiles(); return; }
@@ -1053,6 +1087,7 @@
     const canUnlock = !unlocked && current.coins >= weapon.unlockCost;
     const canForge = Boolean(forgeCost && current.stones >= forgeCost);
     const nextFreeRarity = Logic.standardRarity(Math.min(5, current.forgeRank + 1));
+    const draftCap = Logic.rarityCapFor(current, weapon.id);
 
     screens.upgrade.innerHTML = `
       <div class="upgrade-shell">
@@ -1062,8 +1097,8 @@
       </div>
       <div class="panel upgrade-select">
         <div class="upgrade-select-copy">
-          <h1 class="section-title" id="upgrade-title">🔨 かじや・ぶきずかん</h1>
-          <p class="muted">コインで あたらしい<ruby>武器<rt>ぶき</rt></ruby>を かいほう。きょうかせきで かじやランクをあげると、ぼうけんのぶきこうほが よくなるよ。</p>
+          <h1 class="section-title" id="upgrade-title">🔨 かじや</h1>
+          <p class="muted">コインで あたらしい<ruby>武器<rt>ぶき</rt></ruby>を かいほう。きょうかせきで かじやランクをあげると、ぼうけんのぶきこうほで ★がおおいぶきが でやすくなるよ。</p>
           ${message && !success ? `<div class="unlock-banner">${escapeHtml(message)}</div>` : ''}
         </div>
         <div class="weapon-grid upgrade-weapon-grid weapon-grid-4">
@@ -1089,22 +1124,11 @@
             <h2>${weapon.icon} ${weapon.name}</h2>
             <p>${escapeHtml(weapon.specialDescription)}</p>
             ${unlocked ? `
-              <p><strong>ずかんの きろく</strong></p>
-              <div class="rarity-slots" aria-label="レアリティのコレクション">
-                ${[1, 2, 3, 4, 5].map((rarity) => {
-                  const owned = Array.isArray(entry.rarities) && entry.rarities[rarity - 1];
-                  return `<span class="rarity-slot rarity-${rarity} ${owned ? 'owned' : 'not-owned'}" title="${rarityStars(rarity)} ${owned ? 'てにいれたよ' : 'まだだよ'}">
-                    <span class="rarity-slot-art">${Art.weaponSVG(weapon.id, { rarity })}</span>
-                    <span class="rarity-slot-stars">${'★'.repeat(rarity)}</span>
-                  </span>`;
-                }).join('')}
-              </div>
-              <ul class="benefit-list collection-list">
-                <li>つかったかいすう：${entry.used}かい</li>
-                <li>さいこうレアリティ：${entry.bestRarity ? rarityStars(entry.bestRarity) : 'まだないよ'}</li>
-                <li>ぼうけんクリア：${entry.clears}かい</li>
-                <li>フリーバトル：${rarityStars(freeRarity)}／こうげきちから ${Logic.weaponAttack(weapon, freeRarity)}</li>
+              <ul class="benefit-list forge-weapon-list">
+                <li>フリーバトル：${rarityStars(freeRarity)}／こうげきりょく ${Logic.weaponAttack(weapon, freeRarity)}</li>
+                <li>ぼうけんのこうほは ${rarityStars(draftCap)} まででるよ</li>
               </ul>
+              <p class="muted small">つかったかいすうや さいこうレアリティは「ぶきずかん」で みられるよ。</p>
               <p class="muted small">${current.equippedWeaponId === weapon.id
                 ? 'いまフリーバトルで そうびしているよ。「たたかいに いく」でホームへもどれるよ。'
                 : '「たたかいに いく」をおすと、このぶきをそうびしてホームへもどるよ。'}</p>`
@@ -1119,9 +1143,13 @@
           <p class="level-stars forge-rank-stars">${rarityStars(current.forgeRank)}</p>
           <ul class="benefit-list">
             <li>ぼうけんのぶきこうほ：★がおおいぶきが でやすくなる</li>
+            ${current.forgeRank >= 3
+              ? '<li>こうほのうち1つは、でる★の さいこうで とうじょうするよ</li>'
+              : '<li>ランク3になると、こうほのうち1つが でる★の さいこうで とうじょうするよ</li>'}
             <li>フリーバトル：${rarityStars(freeRarity)}のぶきで たたかえる</li>
             ${forgeCost ? `<li>つぎのランク：フリーバトル ${rarityStars(nextFreeRarity)}、こうほも よくなる</li>` : '<li>かじやランクは さいこうだよ！</li>'}
           </ul>
+          <p class="muted small">ぶきこうほの★は、ずかんで てにいれた さいこうの★＋1まで。つかうほど、つよいぶきが でるようになるよ。</p>
           ${success ? `
             <div class="enhance-success" role="status">
               <strong>✨ ${escapeHtml(success.title)}</strong>
@@ -1140,6 +1168,7 @@
       </div>
       <nav class="upgrade-action-bar" aria-label="かじやのそうさ">
         <button id="upgrade-home" class="btn">🏠 ホームへ</button>
+        <button id="upgrade-zukan" class="btn btn-gold">📖 ぶきずかん</button>
         ${unlocked
           ? `<button id="forge-rank-up" class="btn btn-gold ${canForge ? 'enhance-ready' : ''}" ${canForge ? '' : 'disabled'}>
                ${forgeCost ? (canForge ? '🔨 かじやランクアップ！' : 'きょうかせきが たりないよ') : 'ランクMAX'}
@@ -1154,6 +1183,10 @@
     const goHome = () => { Audio.click(); renderHome(); };
     document.getElementById('upgrade-back').addEventListener('click', goHome);
     document.getElementById('upgrade-home').addEventListener('click', goHome);
+    document.getElementById('upgrade-zukan').addEventListener('click', () => {
+      Audio.click();
+      renderZukan();
+    });
     document.getElementById('upgrade-battle').addEventListener('click', () => {
       Audio.unlock(); Audio.click();
       if (unlocked) {
@@ -1195,7 +1228,9 @@
         Audio.enhance();
         renderUpgrade(null, {
           title: `かじやランク ${current.forgeRank} になった！`,
-          detail: 'ぼうけんのぶきこうほが よくなったよ。'
+          detail: current.forgeRank >= 3
+            ? 'ぼうけんのぶきこうほのうち1つが、でる★の さいこうで とうじょうするようになったよ。'
+            : 'ぼうけんのぶきこうほが よくなったよ。'
         });
       });
     }
@@ -1206,6 +1241,83 @@
         if (banner) banner.scrollIntoView({ block: 'center', behavior: current.settings.animation ? 'smooth' : 'auto' });
       });
     }
+  }
+
+  // Collection screen: big weapon cards with a slot for every rarity.
+  function renderZukan() {
+    const current = profile();
+    if (!current) { renderProfiles(); return; }
+    const totalSlots = Data.WEAPONS.length * 5;
+    const ownedSlots = Data.WEAPONS.reduce((sum, weapon) => {
+      const entry = current.collection[weapon.id];
+      return sum + (Array.isArray(entry.rarities) ? entry.rarities.filter(Boolean).length : 0);
+    }, 0);
+    const percent = Math.round(ownedSlots / totalSlots * 100);
+
+    screens.zukan.innerHTML = `
+      <div class="zukan-shell">
+        <div class="top-bar upgrade-top-bar">
+          <button id="zukan-back" class="btn btn-ghost">← ホーム</button>
+          ${resourceBar(current)}
+        </div>
+        <section class="panel zukan-head">
+          <div>
+            <h1 class="section-title" id="zukan-title">📖 ぶきずかん</h1>
+            <p class="muted">ぼうけんで つかったぶきの★が あつまるよ。★があつまるほど、つぎのぼうけんで つよいぶきが でやすくなるよ。</p>
+          </div>
+          <div class="zukan-progress" aria-label="あつめたわりあい ${percent}パーセント">
+            <strong>${ownedSlots}／${totalSlots}</strong>
+            <span>あつめた★ ${percent}％</span>
+            <span class="zukan-progress-track"><span class="zukan-progress-fill" style="width:${percent}%"></span></span>
+          </div>
+        </section>
+        <div class="zukan-grid">
+          ${Data.WEAPONS.map((weapon) => {
+            const unlocked = current.unlockedWeapons[weapon.id];
+            const entry = current.collection[weapon.id];
+            return `
+            <section class="panel zukan-card ${unlocked ? '' : 'zukan-locked'}" aria-label="${escapeHtml(weapon.name)}">
+              <div class="zukan-card-main">
+                <span class="zukan-weapon-art">${Art.weaponSVG(weapon.id, { rarity: Math.max(1, entry.bestRarity) })}</span>
+                <div class="zukan-card-copy">
+                  <h2>${weapon.icon} ${weapon.name}</h2>
+                  <p>${escapeHtml(weapon.specialDescription)}</p>
+                  ${unlocked ? `
+                  <ul class="benefit-list zukan-record-list">
+                    <li>つかったかいすう：${entry.used}かい</li>
+                    <li>さいこうレアリティ：${entry.bestRarity ? rarityStars(entry.bestRarity) : 'まだないよ'}</li>
+                    <li>ぼうけんクリア：${entry.clears}かい</li>
+                  </ul>`
+                  : `<p class="muted">まだ かいほうしていないよ。<br>かじやで コイン${weapon.unlockCost}こで かいほうできるよ。</p>`}
+                </div>
+              </div>
+              <div class="rarity-slots zukan-rarity-slots" aria-label="${escapeHtml(weapon.name)}のレアリティコレクション">
+                ${[1, 2, 3, 4, 5].map((rarity) => {
+                  const owned = Array.isArray(entry.rarities) && entry.rarities[rarity - 1];
+                  return `<span class="rarity-slot rarity-${rarity} ${owned ? 'owned' : 'not-owned'}" title="${rarityStars(rarity)} ${owned ? 'てにいれたよ' : 'まだだよ'}">
+                    <span class="rarity-slot-art">${Art.weaponSVG(weapon.id, { rarity })}</span>
+                    <span class="rarity-slot-stars">${'★'.repeat(rarity)}</span>
+                  </span>`;
+                }).join('')}
+              </div>
+            </section>`;
+          }).join('')}
+        </div>
+        <nav class="upgrade-action-bar zukan-action-bar" aria-label="ぶきずかんのそうさ">
+          <button id="zukan-home" class="btn">🏠 ホームへ</button>
+          <button id="zukan-forge" class="btn btn-gold">🔨 かじやへ</button>
+        </nav>
+      </div>`;
+
+    const goHome = () => { Audio.click(); renderHome(); };
+    document.getElementById('zukan-back').addEventListener('click', goHome);
+    document.getElementById('zukan-home').addEventListener('click', goHome);
+    document.getElementById('zukan-forge').addEventListener('click', () => {
+      Audio.click();
+      upgradeWeaponId = current.equippedWeaponId;
+      renderUpgrade();
+    });
+    showScreen('zukan');
   }
 
   function dotsHtml(count, second) {
@@ -1704,7 +1816,8 @@
         ${result.canUnlock ? '<div class="unlock-banner">🔓 コインで あたらしいぶきを かいほうできるよ！</div>' : ''}
         ${result.canForge ? '<div class="unlock-banner">🔨 きょうかせきで かじやランクをあげられるよ！</div>' : ''}
         <div class="button-row result-actions">
-          <button id="result-upgrade" class="btn btn-gold ${(result.canUnlock || result.canForge) ? 'enhance-ready' : ''}">🔨 かじや・ずかん</button>
+          <button id="result-upgrade" class="btn btn-gold ${(result.canUnlock || result.canForge) ? 'enhance-ready' : ''}">🔨 かじや</button>
+          <button id="result-zukan" class="btn btn-gold">📖 ぶきずかん</button>
           <button id="result-retry" class="btn btn-blue">もういちどたたかう</button>
           <button id="result-home" class="btn">ホームへ</button>
         </div>
@@ -1715,6 +1828,10 @@
       upgradeWeaponId = result.weapon.id;
       Audio.click();
       renderUpgrade();
+    });
+    document.getElementById('result-zukan').addEventListener('click', () => {
+      Audio.click();
+      renderZukan();
     });
     document.getElementById('result-retry').addEventListener('click', () => {
       Audio.unlock(); Audio.click();
@@ -1727,6 +1844,18 @@
     });
     showScreen('result');
   }
+
+  // Clicking anywhere outside an open home popover closes it, including
+  // the page background outside the home screen element.
+  document.addEventListener('click', (event) => {
+    const recordsPanel = document.getElementById('records-panel');
+    const settingsPanel = document.getElementById('settings-panel');
+    if (!recordsPanel || !settingsPanel) return;
+    if (recordsPanel.hidden && settingsPanel.hidden) return;
+    if (event.target.closest('#records-panel, #settings-panel, #toggle-records, #toggle-settings')) return;
+    recordsPanel.hidden = true;
+    settingsPanel.hidden = true;
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (!battle) return;

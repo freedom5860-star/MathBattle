@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const APP_VERSION = '0.3.1';
+  const APP_VERSION = '0.3.2';
 
   const DIFFICULTY_MULTIPLIER = Object.freeze({
     EASY: 1.0,
