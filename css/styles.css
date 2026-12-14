@@ -48,7 +48,7 @@ ruby rt { font-size: 0.52em; font-weight: 700; }
   padding: max(14px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));
 }
 .screen { animation: screen-in .28s ease both; }
-@keyframes screen-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes screen-in { from { opacity: 0; } to { opacity: 1; } }
 
 .panel {
   background: var(--card);
@@ -1959,4 +1959,12 @@ body.no-animation .map-hero-pin, body.no-animation .map-hero-pin-inner { animati
 }
 @media (max-width: 420px) {
   .adventure-main-title { font-size: 1.18rem; }
+}
+
+/* 0.4.1: keep home popovers on screen on phones/tablets. */
+@media (max-width: 899px) {
+  .adventure-main-panel .home-popover {
+    position: fixed; left: 10px; right: 10px; bottom: 16px; top: auto;
+    width: auto; max-height: 72dvh; overflow: auto;
+  }
 }

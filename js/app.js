@@ -366,6 +366,7 @@
             <div class="button-row" style="margin-top:16px">
               <button id="switch-profile" class="btn btn-ghost">プロフィールをかえる</button>
             </div>
+            <p class="muted small" style="margin:12px 0 0;line-height:1.7">📱 ホーム画面に ついかすると、アプリみたいに あそべるよ。<br>iPhoneは きょうゆうメニューから「ホーム画面に ついか」、Androidは メニューから「アプリを インストール」か「ホーム画面に ついか」を えらんでね。</p>
             <p class="muted small" style="margin:12px 0 0;text-align:right">バージョン ${Data.APP_VERSION}</p>
           </div>
         </section>
@@ -1956,4 +1957,14 @@
   applySettings();
   if (profile()) renderHome();
   else renderProfiles();
+
+  // PWA: register the service worker (relative path keeps the GitHub
+  // Pages subpath scope). Save data in localStorage is unaffected.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then((registration) => {
+        registration.update().catch(() => {});
+      }).catch(() => {});
+    });
+  }
 })();
