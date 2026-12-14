@@ -1139,10 +1139,10 @@
           ${result.canUnlock ? '<div class="unlock-banner">🔓 コインで あたらしいぶきを かいほうできるよ！</div>' : ''}
           ${result.canForge ? '<div class="unlock-banner">🔨 きょうかせきで かじやランクをあげられるよ！</div>' : ''}
           <div class="button-row result-actions">
-            <button id="adventure-result-again" class="btn btn-adventure">${area.icon} もういちどぼうけん</button>
+            <button id="adventure-result-home" class="btn btn-adventure">🏠 ホームへ</button>
+            <button id="adventure-result-again" class="btn">${area.icon} もういちど おなじエリア</button>
             <button id="adventure-result-upgrade" class="btn btn-gold ${(result.canUnlock || result.canForge) ? 'enhance-ready' : ''}">🔨 かじや</button>
             <button id="adventure-result-zukan" class="btn btn-gold">📖 ぶきずかん</button>
-            <button id="adventure-result-home" class="btn">ホームへ</button>
           </div>
         </div>
        </div>

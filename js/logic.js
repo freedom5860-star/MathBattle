@@ -61,7 +61,19 @@
     if (area.operation === 'mixed') {
       return { operation: 'mixed', carry: true, borrow: true };
     }
-    return { operation: 'add', carry: false, borrow: false };
+    // Forest adventure addition is a touch harder than free-battle EASY
+    // (which stays centered on answers 3-8): plain enemies center on
+    // answers 5-10, the strong enemy on 7-10, and the boss on 8-10.
+    // Still no carrying; dots follow the enemy difficulty as before.
+    const forestWeights = {
+      enemy: [0, 0, 0, 2, 3, 5, 5, 5, 4, 3, 3],
+      strong: [0, 0, 0, 0, 0, 2, 3, 5, 5, 4, 4],
+      boss: [0, 0, 0, 0, 0, 0, 2, 3, 5, 5, 5]
+    };
+    return {
+      operation: 'add', carry: false, borrow: false,
+      answerWeights: forestWeights[nodeType] || forestWeights.enemy
+    };
   }
 
   function questionSpecForFree(difficulty) {
@@ -69,7 +81,7 @@
     return { operation: 'mixed', carry: hard, borrow: hard };
   }
 
-  function generateAddition(difficulty, carry, random) {
+  function generateAddition(difficulty, carry, random, answerWeights) {
     if (carry) {
       // One-digit + one-digit with carrying. Answers 11-14 are weighted
       // more heavily so December first-graders meet gentler carries first.
@@ -84,9 +96,9 @@
       const a = minA + Math.floor(random() * (maxA - minA + 1));
       return { a, b: answer - a, answer };
     }
-    const weights = difficulty === 'NORMAL'
+    const weights = answerWeights || (difficulty === 'NORMAL'
       ? [0, 0, 1, 1, 2, 3, 5, 5, 5, 4, 4]
-      : [0, 0, 1, 3, 4, 4, 4, 3, 3, 1, 1];
+      : [0, 0, 1, 3, 4, 4, 4, 3, 3, 1, 1]);
     const answer = weightedPick(
       weights.map((weight, value) => ({ value, weight })).filter((item) => item.weight > 0),
       random
@@ -135,7 +147,7 @@
         : plan.operation;
       const generated = operation === 'sub'
         ? generateSubtraction(difficulty, plan.borrow, random)
-        : generateAddition(difficulty, plan.carry, random);
+        : generateAddition(difficulty, plan.carry, random, plan.answerWeights);
       question = { ...generated, operation };
       if (!sameOrReverse(question.a, question.b, operation, previous)) break;
     }
@@ -392,13 +404,14 @@
   }
 
   // Node-type rules that keep the route fair for a first-grader:
-  // - no rest among the first choices, and rest never follows rest
+  // - no rest and no strong enemy among the first choices, and rest
+  //   never follows rest
   // - every set of choices ahead includes at least one battle
   // - a strong enemy is never the only way forward
   // - treasure and rest appear at most twice each
   function mapTypesAreFair(layers) {
     const flat = layers.slice(0, 4).flat();
-    if (layers[0].some((node) => node.type === 'rest')) return false;
+    if (layers[0].some((node) => node.type === 'rest' || node.type === 'strong')) return false;
     const treasureCount = flat.filter((node) => node.type === 'treasure').length;
     const restCount = flat.filter((node) => node.type === 'rest').length;
     if (treasureCount < 1 || treasureCount > 2) return false;
@@ -436,9 +449,8 @@
     const pickType = (layer) => {
       const roll = random();
       if (layer === 0) {
-        if (roll < 0.55) return 'enemy';
-        if (roll < 0.75) return 'treasure';
-        return 'strong';
+        // The very first choice never offers a strong enemy.
+        return roll < 0.7 ? 'enemy' : 'treasure';
       }
       // Layer 2 nodes are the only way forward for the outer layer-1
       // nodes, so they are usually plain enemies.

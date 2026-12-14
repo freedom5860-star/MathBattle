@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const APP_VERSION = '0.5.0';
+  const APP_VERSION = '0.5.1';
 
   const DIFFICULTY_MULTIPLIER = Object.freeze({
     EASY: 1.0,
@@ -65,12 +65,12 @@
     }),
     Object.freeze({
       id: 'ice_lance', name: 'こおりのランス', shortName: 'こおりのやり', baseAttack: 9,
-      icon: '❄️', unlockCost: 120, specialName: 'こおりのつらら',
+      icon: '❄️', unlockCost: 200, specialName: 'こおりのつらら',
       specialDescription: '3コンボごとに ついかダメージ'
     }),
     Object.freeze({
       id: 'star_staff', name: 'ほしのスタッフ', shortName: 'ほしのつえ', baseAttack: 7,
-      icon: '⭐', unlockCost: 220, specialName: 'ほしのシャワー',
+      icon: '⭐', unlockCost: 400, specialName: 'ほしのシャワー',
       specialDescription: 'コンボのかずだけ ほしが ふって ついかダメージ'
     })
   ]);
