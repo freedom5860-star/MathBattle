@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.3.4';
+  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.4.0';
 
   // Layered hero composition:
   //   1. weapon layer (SVG today; can be swapped for a transparent weapon image)
@@ -322,23 +322,175 @@
     </svg>`;
   }
 
+
+  // Forest second species: a grumpy mushroom with a spotted cap.
+  function mushroomSVG() {
+    return `<svg viewBox="0 0 320 280" role="img" aria-label="キノコ">
+      <ellipse cx="160" cy="256" rx="96" ry="14" fill="#14532d" opacity="0.2"/>
+      <path d="M116 196 L100 250 L142 250 L150 208Z M204 196 L222 250 L180 250 L172 208Z" fill="#d6c7a8" stroke="#6b5636" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M104 158 C84 176 76 202 86 224 L116 214 C112 194 118 176 132 164Z M216 158 C236 176 244 202 234 224 L204 214 C208 194 202 176 188 164Z" fill="#e7dcc0" stroke="#6b5636" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M102 140 C110 108 210 108 218 140 L226 218 C190 238 130 238 94 218Z" fill="#f3e9d2" stroke="#6b5636" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M28 142 C34 66 92 26 160 26 C228 26 286 66 292 142 C238 162 82 162 28 142Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M28 142 C82 162 238 162 292 142 C276 158 250 168 160 168 C70 168 44 158 28 142Z" fill="#991b1b"/>
+      <ellipse cx="96" cy="86" rx="26" ry="17" fill="#fff7ed"/>
+      <ellipse cx="196" cy="62" rx="32" ry="20" fill="#fff7ed"/>
+      <ellipse cx="240" cy="112" rx="20" ry="13" fill="#fff7ed"/>
+      <ellipse cx="140" cy="116" rx="15" ry="10" fill="#ffedd5"/>
+      <path d="M112 176 L146 186 M208 176 L174 186" stroke="#6b5636" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="130" cy="198" r="10" fill="#292524"/><circle cx="190" cy="198" r="10" fill="#292524"/>
+      <circle cx="134" cy="194" r="3.5" fill="#fff"/><circle cx="194" cy="194" r="3.5" fill="#fff"/>
+      <path d="M138 226 C152 216 168 216 182 226" fill="none" stroke="#6b5636" stroke-width="6" stroke-linecap="round"/>
+      <ellipse cx="104" cy="218" rx="14" ry="8" fill="#fda4af"/><ellipse cx="216" cy="218" rx="14" ry="8" fill="#fda4af"/>
+    </svg>`;
+  }
+
+  // Cave second species: a bat with big ears and fangs.
+  function batSVG() {
+    return `<svg viewBox="0 0 340 280" role="img" aria-label="コウモリ">
+      <ellipse cx="170" cy="256" rx="92" ry="13" fill="#1e1b4b" opacity="0.3"/>
+      <path d="M118 118 C70 84 30 84 8 112 C30 122 34 142 26 164 C48 154 62 166 66 190 C88 168 106 164 124 176Z" fill="#4c1d95" stroke="#2e1065" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M222 118 C270 84 310 84 332 112 C310 122 306 142 314 164 C292 154 278 166 274 190 C252 168 234 164 216 176Z" fill="#4c1d95" stroke="#2e1065" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M112 126 C82 104 52 100 34 116 M228 126 C258 104 288 100 306 116" fill="none" stroke="#7c3aed" stroke-width="6" stroke-linecap="round"/>
+      <path d="M126 66 L104 8 L152 40Z M214 66 L236 8 L188 40Z" fill="#5b21b6" stroke="#2e1065" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M126 54 L116 24 L142 42Z M214 54 L224 24 L198 42Z" fill="#f9a8d4"/>
+      <ellipse cx="170" cy="150" rx="66" ry="82" fill="#6d28d9" stroke="#2e1065" stroke-width="7"/>
+      <ellipse cx="170" cy="182" rx="38" ry="44" fill="#c4b5fd"/>
+      <path d="M124 108 L154 120 M216 108 L186 120" stroke="#2e1065" stroke-width="8" stroke-linecap="round"/>
+      <ellipse cx="142" cy="132" rx="13" ry="16" fill="#fef9c3" stroke="#2e1065" stroke-width="4"/>
+      <ellipse cx="198" cy="132" rx="13" ry="16" fill="#fef9c3" stroke="#2e1065" stroke-width="4"/>
+      <circle cx="146" cy="134" r="6" fill="#1e1b4b"/><circle cx="194" cy="134" r="6" fill="#1e1b4b"/>
+      <path d="M170 142 L160 156 L180 156Z" fill="#f472b6" stroke="#9d174d" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M136 176 C154 192 188 192 206 174 C194 202 148 204 136 176Z" fill="#2e1065"/>
+      <path d="M150 182 L160 182 L154 200Z M184 182 L194 182 L188 200Z" fill="#fff"/>
+      <path d="M142 232 L132 252 M156 236 L152 254 M198 232 L208 252 M184 236 L188 254" stroke="#2e1065" stroke-width="6" stroke-linecap="round"/>
+      ${stars(3, 96, 52, 74, 9, '#e9d5ff')}
+    </svg>`;
+  }
+
+  // Cave strong enemy: a goblin in a steel helmet with a shield and spear.
+  function armoredGoblinSVG() {
+    return `<svg viewBox="0 0 340 300" role="img" aria-label="よろいゴブリン">
+      <ellipse cx="170" cy="152" rx="152" ry="140" fill="#ef4444" opacity="0.14"/>
+      <ellipse cx="170" cy="152" rx="130" ry="118" fill="none" stroke="#f87171" stroke-width="6" stroke-dasharray="14 12" opacity="0.7"/>
+      <ellipse cx="170" cy="276" rx="100" ry="14" fill="#111827" opacity="0.3"/>
+      <path d="M286 268 L238 66" stroke="#92400e" stroke-width="11" stroke-linecap="round"/>
+      <path d="M238 66 L226 14 L262 44 L248 78Z" fill="#e2e8f0" stroke="#475569" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M112 92 L30 56 L62 132 L112 132Z" fill="#65a30d" stroke="#365314" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M228 92 L310 56 L278 132 L228 132Z" fill="#65a30d" stroke="#365314" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M120 204 L96 262 L136 262 L150 216Z M220 204 L246 262 L206 262 L192 216Z" fill="#4d7c0f" stroke="#365314" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M108 152 C126 132 214 132 232 154 L244 230 C204 250 136 250 96 230Z" fill="#64748b" stroke="#1e293b" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M116 162 L224 162 M112 192 L230 192 M110 218 L234 218" stroke="#334155" stroke-width="6"/>
+      <circle cx="140" cy="176" r="6" fill="#e2e8f0"/><circle cx="200" cy="176" r="6" fill="#e2e8f0"/>
+      <circle cx="170" cy="204" r="7" fill="#facc15" stroke="#a16207" stroke-width="3"/>
+      <path d="M52 150 C34 190 40 236 70 262 C100 236 106 190 88 150 C76 140 64 140 52 150Z" fill="#94a3b8" stroke="#334155" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M70 158 L70 248" stroke="#475569" stroke-width="6"/>
+      <circle cx="70" cy="200" r="13" fill="#facc15" stroke="#a16207" stroke-width="4"/>
+      <ellipse cx="170" cy="110" rx="74" ry="68" fill="#84cc16" stroke="#365314" stroke-width="6"/>
+      <path d="M98 96 C102 40 136 16 170 16 C206 16 238 42 242 96 L214 82 C196 68 144 68 126 82Z" fill="#94a3b8" stroke="#334155" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M170 16 C160 -6 182 -14 196 -4 C184 2 180 10 182 20Z" fill="#ef4444" stroke="#991b1b" stroke-width="4" stroke-linejoin="round"/>
+      <rect x="160" y="52" width="20" height="52" rx="8" fill="#64748b" stroke="#334155" stroke-width="4"/>
+      <path d="M112 92 L150 104 M228 92 L190 104" stroke="#365314" stroke-width="8" stroke-linecap="round"/>
+      <ellipse cx="136" cy="116" rx="12" ry="15" fill="#fef9c3" stroke="#365314" stroke-width="4"/>
+      <ellipse cx="204" cy="116" rx="12" ry="15" fill="#fef9c3" stroke="#365314" stroke-width="4"/>
+      <circle cx="140" cy="118" r="6" fill="#1a2e05"/><circle cx="200" cy="118" r="6" fill="#1a2e05"/>
+      <path d="M170 122 L158 144 L182 144Z" fill="#65a30d" stroke="#365314" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M120 158 C146 176 196 176 222 156 C208 188 134 190 120 158Z" fill="#365314"/>
+      <path d="M136 164 L147 164 L140 184Z M196 164 L207 164 L200 184Z" fill="#fff"/>
+    </svg>`;
+  }
+
+  // Volcano second species: a lava slime with a flame crest.
+  function lavaSlimeSVG() {
+    return `<svg viewBox="0 0 320 280" role="img" aria-label="ようがんスライム">
+      <ellipse cx="160" cy="252" rx="106" ry="15" fill="#450a0a" opacity="0.35"/>
+      <path d="M118 74 C104 44 118 22 108 2 C134 24 140 44 136 66 C152 40 150 18 164 0 C178 26 176 50 188 68 C196 46 210 34 222 40 C208 62 210 80 198 94 C170 78 140 78 118 74Z" fill="#f97316" stroke="#9a3412" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M140 70 C134 50 146 38 142 24 C158 42 160 56 156 70 C166 52 176 46 184 52 C176 66 178 76 170 84 C158 76 148 76 140 70Z" fill="#fde047"/>
+      <path d="M44 236 C38 162 80 104 128 74 C148 48 176 48 196 74 C244 106 280 164 272 236 C220 256 96 256 44 236Z" fill="#ea580c" stroke="#7c2d12" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M44 236 C38 162 80 104 128 74 C148 48 176 48 196 74 C244 106 280 164 272 236 C220 256 96 256 44 236Z" fill="#f59e0b" opacity="0.45"/>
+      <path d="M76 218 C70 170 98 128 134 104" fill="none" stroke="#fed7aa" stroke-width="15" stroke-linecap="round" opacity="0.85"/>
+      <path d="M96 150 L140 162 M224 150 L180 162" stroke="#7c2d12" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="124" cy="180" r="12" fill="#431407"/><circle cx="198" cy="180" r="12" fill="#431407"/>
+      <circle cx="128" cy="175" r="4.5" fill="#fff"/><circle cx="202" cy="175" r="4.5" fill="#fff"/>
+      <path d="M134 214 C150 228 172 228 188 212 C178 236 144 238 134 214Z" fill="#7c2d12"/>
+      <path d="M148 220 L158 220 L152 236Z M170 220 L180 220 L174 236Z" fill="#fff"/>
+      <path d="M84 196 C96 206 94 220 84 228 M238 192 C228 204 232 218 242 224" fill="none" stroke="#fde047" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="66" cy="120" r="9" fill="#fb923c" stroke="#9a3412" stroke-width="4"/>
+      <circle cx="256" cy="108" r="12" fill="#fb923c" stroke="#9a3412" stroke-width="4"/>
+    </svg>`;
+  }
+
+  // Golem variants share the rocky body; palette and extras set them apart.
+  function golemVariantSVG(options) {
+    const o = options;
+    return `<svg viewBox="0 0 340 300" role="img" aria-label="${o.label}">
+      ${o.aura ? `<ellipse cx="170" cy="152" rx="154" ry="142" fill="#ef4444" opacity="0.15"/>
+      <ellipse cx="170" cy="152" rx="132" ry="120" fill="none" stroke="#f87171" stroke-width="6" stroke-dasharray="14 12" opacity="0.7"/>` : ''}
+      <ellipse cx="170" cy="272" rx="118" ry="15" fill="#1c0a00" opacity="0.35"/>
+      <path d="M96 204 L76 266 L126 266 L138 218Z M244 204 L266 266 L214 266 L202 218Z" fill="${o.dark}" stroke="${o.outline}" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M80 116 C44 138 30 186 46 228 L92 214 C88 180 98 150 118 132Z" fill="${o.mid}" stroke="${o.outline}" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M260 116 C296 138 310 186 294 228 L248 214 C252 180 242 150 222 132Z" fill="${o.mid}" stroke="${o.outline}" stroke-width="6" stroke-linejoin="round"/>
+      <circle cx="60" cy="234" r="29" fill="${o.dark}" stroke="${o.outline}" stroke-width="6"/>
+      <circle cx="280" cy="234" r="29" fill="${o.dark}" stroke="${o.outline}" stroke-width="6"/>
+      <path d="M92 106 C112 76 228 76 250 108 L264 222 C218 248 122 248 76 222Z" fill="${o.mid}" stroke="${o.outline}" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M104 120 L146 96 L178 126 L216 98 L242 132 L226 212 L170 232 L112 210Z" fill="${o.light}" opacity="0.6"/>
+      <path d="M170 136 L200 170 L170 214 L138 170Z" fill="${o.core}" stroke="${o.coreOutline}" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M170 150 L187 172 L170 198 L152 172Z" fill="#fde047"/>
+      <path d="M114 124 L142 150 L124 176 M228 122 L204 152 L226 180 M140 216 L166 196 L196 218" fill="none" stroke="${o.crack}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      ${o.head}
+      <path d="M120 66 L156 78 M222 66 L186 78" stroke="${o.outline}" stroke-width="9" stroke-linecap="round"/>
+      <ellipse cx="144" cy="88" rx="11" ry="8" fill="${o.eye}"/>
+      <ellipse cx="198" cy="88" rx="11" ry="8" fill="${o.eye}"/>
+      <path d="M146 112 L196 112" stroke="${o.outline}" stroke-width="8" stroke-linecap="round"/>
+      <path d="M152 112 L160 112 L156 126Z M184 112 L192 112 L188 126Z" fill="#e7e5e4"/>
+    </svg>`;
+  }
+
+  function magmaGolemSVG() {
+    return golemVariantSVG({
+      label: 'マグマゴーレム', aura: true,
+      dark: '#44403c', mid: '#57534e', light: '#78716c', outline: '#1c0a00',
+      core: '#f97316', coreOutline: '#9a3412', crack: '#f97316', eye: '#fde047',
+      head: `<path d="M110 98 C116 40 148 14 174 14 C212 14 236 44 232 98 C204 80 138 80 110 98Z" fill="#44403c" stroke="#1c0a00" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M128 52 C150 36 196 36 216 54 C196 62 148 62 128 52Z" fill="#f97316"/>
+      <path d="M140 58 C142 76 136 86 128 92 M196 58 C194 74 200 84 208 90" fill="none" stroke="#f97316" stroke-width="7" stroke-linecap="round"/>`
+    });
+  }
+
+  function volcanoGolemSVG() {
+    return golemVariantSVG({
+      label: 'かざんゴーレム', aura: true,
+      dark: '#292524', mid: '#44403c', light: '#57534e', outline: '#0c0503',
+      core: '#ef4444', coreOutline: '#7f1d1d', crack: '#ef4444', eye: '#fca5a5',
+      head: `<path d="M104 100 L132 26 L208 26 L238 100 C206 82 136 82 104 100Z" fill="#44403c" stroke="#0c0503" stroke-width="6" stroke-linejoin="round"/>
+      <ellipse cx="170" cy="28" rx="38" ry="12" fill="#292524" stroke="#0c0503" stroke-width="5"/>
+      <ellipse cx="170" cy="26" rx="26" ry="8" fill="#f97316"/>
+      <path d="M150 34 C146 56 150 72 140 88 M192 34 C196 54 190 70 200 86" fill="none" stroke="#f97316" stroke-width="8" stroke-linecap="round"/>
+      <path d="M162 8 C156 -8 176 -16 188 -6 C176 0 174 8 178 16Z" fill="#f97316" stroke="#9a3412" stroke-width="4" stroke-linejoin="round"/>`
+    });
+  }
+
   function enemySVG(enemyId, options) {
-    if (options && options.strong) return strongSlimeSVG();
+    if (options && options.strong && enemyId === 'slime') return strongSlimeSVG();
     if (enemyId === 'strong_slime') return strongSlimeSVG();
+    if (enemyId === 'mushroom') return mushroomSVG();
     if (enemyId === 'goblin') return goblinSVG();
+    if (enemyId === 'bat') return batSVG();
+    if (enemyId === 'armored_goblin') return armoredGoblinSVG();
     if (enemyId === 'golem') return golemSVG();
+    if (enemyId === 'lava_slime') return lavaSlimeSVG();
+    if (enemyId === 'magma_golem') return magmaGolemSVG();
+    if (enemyId === 'volcano_golem') return volcanoGolemSVG();
     return slimeSVG();
   }
 
-  // Map node art is chosen by node type, so treasure/rest nodes can
-  // never fall back to an enemy picture.
+  // Map node art is chosen by node type and monster species, so
+  // treasure/rest nodes can never fall back to an enemy picture and the
+  // map always matches the battle screen.
   function nodeArtSVG(node) {
     const type = node && node.type;
-    if (type === 'strong') return strongSlimeSVG();
     if (type === 'treasure') return treasureSVG();
     if (type === 'rest') return restSVG();
-    if (type === 'boss') return goblinSVG();
-    return slimeSVG();
+    return enemySVG(node && (node.artId || node.enemyId));
   }
 
   root.ComboArt = { heroArt, heroSVG, enemySVG, nodeArtSVG, weaponSVG, WEAPON_ANCHORS, HERO_IMAGE_SRC };

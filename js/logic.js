@@ -253,16 +253,15 @@
     };
   }
 
-  // Scenery gives each stop on the journey its own landmark.
-  const NODE_SCENES = ['river', 'bigTree', 'flowers', 'hill', 'pond', 'rocks', 'meadow', 'stump'];
-
-  function adventureNode(type, layer, slot, count, scene) {
-    const base = Data.ADVENTURE.nodes[type];
+  // Scenery gives each stop on the journey its own landmark; the set of
+  // landmarks comes from the area (forest, cave, volcano).
+  function adventureNode(type, layer, slot, count, scene, area) {
+    const base = Data.areaNodeTemplate(area, type, 0);
     return Object.assign({}, base, {
       id: `node-${layer}-${slot}-${type}`,
       layer,
       slot,
-      scene: type === 'boss' ? 'castle' : (scene || NODE_SCENES[(layer * 3 + slot) % NODE_SCENES.length]),
+      scene: type === 'boss' ? area.bossScene : (scene || area.scenes[(layer * 3 + slot) % area.scenes.length]),
       next: [],
       pos: nodePosition(layer, slot, count)
     });
@@ -312,11 +311,22 @@
   // Re-assign a node's type without leaving stale fields from the
   // previous type behind (a treasure/rest node must not keep the
   // enemyId of the plain enemy it was first created as).
-  function retargetNode(node, type) {
-    ['enemyId', 'enemyName', 'maxHp', 'coins', 'stones'].forEach((key) => { delete node[key]; });
-    Object.assign(node, Data.ADVENTURE.nodes[type], { type });
+  function retargetNode(node, type, area) {
+    ['enemyId', 'artId', 'enemyName', 'difficulty', 'maxHp', 'coins', 'stones', 'unlocks']
+      .forEach((key) => { delete node[key]; });
+    Object.assign(node, Data.areaNodeTemplate(area, type, 0), { type });
     node.id = `node-${node.layer}-${node.slot}-${type}`;
     return node;
+  }
+
+  // Normal-enemy nodes mix the area's two monster species so the map
+  // does not show the same face everywhere.
+  function assignEnemyVariants(layers, area, random) {
+    const enemyNodes = shuffle(layers.slice(0, 4).flat().filter((node) => node.type === 'enemy'), random);
+    enemyNodes.forEach((node, index) => {
+      const variant = index % area.enemies.length;
+      Object.assign(node, Data.areaNodeTemplate(area, 'enemy', variant));
+    });
   }
 
   // Node-type rules that keep the route fair for a first-grader:
@@ -349,15 +359,16 @@
   // at all, and route lines never cross. Every node has at least one
   // outgoing and one incoming edge, so there are no dead ends and the
   // boss is always reachable.
-  function generateAdventureMap(rng) {
+  function generateAdventureMap(rng, areaId) {
     const random = typeof rng === 'function' ? rng : Math.random;
+    const area = Data.areaById(areaId);
     const layerSizes = [2, 3, 2, 3];
-    const scenes = shuffle(NODE_SCENES.concat(NODE_SCENES), random);
+    const scenes = shuffle(area.scenes.concat(area.scenes), random);
     let sceneIndex = 0;
     const layers = layerSizes.map((count, layer) =>
       Array.from({ length: count }, (_, slot) =>
-        adventureNode('enemy', layer, slot, count, scenes[sceneIndex++])));
-    layers.push([adventureNode('boss', 4, 0, 1)]);
+        adventureNode('enemy', layer, slot, count, scenes[sceneIndex++], area)));
+    layers.push([adventureNode('boss', 4, 0, 1, null, area)]);
     generateEdges(layers, random);
 
     const pickType = (layer) => {
@@ -386,7 +397,7 @@
     let assigned = false;
     for (let attempt = 0; attempt < 3000 && !assigned; attempt += 1) {
       layers.slice(0, 4).flat().forEach((node) => {
-        retargetNode(node, pickType(node.layer));
+        retargetNode(node, pickType(node.layer), area);
       });
       // Ids changed with the types, so rebuild edges before checking.
       layers.flat().forEach((node) => { node.next = []; });
@@ -403,12 +414,31 @@
         ['enemy', 'rest', 'enemy']
       ];
       layers.slice(0, 4).forEach((row, layer) => row.forEach((node, slot) => {
-        retargetNode(node, fallback[layer][slot]);
+        retargetNode(node, fallback[layer][slot], area);
       }));
       layers.flat().forEach((node) => { node.next = []; });
       generateEdges(layers, random);
     }
+    assignEnemyVariants(layers, area, random);
     return layers;
+  }
+
+  // Clears recorded for one area. Saves from before areas existed only
+  // have the forest totals, which count as forest clears.
+  function areaClears(profile, areaId) {
+    const records = profile && profile.records ? profile.records : {};
+    const areas = records.areas && typeof records.areas === 'object' ? records.areas : {};
+    const entry = areas[areaId];
+    if (entry && Number.isFinite(Number(entry.clears))) return Math.max(0, Math.floor(Number(entry.clears)));
+    if (areaId === 'forest') return Math.max(0, Math.floor(Number(records.adventureClears) || 0));
+    return 0;
+  }
+
+  // Areas unlock in order: forest -> cave -> volcano.
+  function areaUnlocked(profile, areaId) {
+    const index = Data.AREAS.findIndex((area) => area.id === areaId);
+    if (index <= 0) return true;
+    return areaClears(profile, Data.AREAS[index - 1].id) > 0;
   }
 
   function mapNodeById(map, nodeId) {
@@ -480,6 +510,8 @@
     reachableNodeIds,
     reachableFromNow,
     adventureStars,
+    areaClears,
+    areaUnlocked,
     emptyAdventureItems
   };
 });

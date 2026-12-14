@@ -1806,3 +1806,157 @@ body.no-animation .map-hero-pin, body.no-animation .map-hero-pin-inner { animati
   /* The longer continue label also overflowed its button at 1280x900. */
   .adventure-start-button { font-size: 1.42rem; }
 }
+
+/* ===== 0.4.0: cave / volcano areas, monster variety ===== */
+/* Home area selector: big tap targets, locked areas show the condition. */
+.area-selector {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px; margin-bottom: 12px;
+}
+.area-choice {
+  display: grid; justify-items: center; gap: 1px;
+  min-height: 64px; padding: 8px 4px 7px;
+  border-radius: 18px; border: 3px solid rgba(21,101,52,.35);
+  background: rgba(255,255,255,.72); color: var(--ink);
+  font-weight: 900; cursor: pointer;
+  transition: transform .14s ease, box-shadow .14s ease, filter .14s ease;
+}
+.area-choice:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.03); }
+.area-choice:active:not(:disabled) { transform: translateY(1px); }
+.area-choice-icon { font-size: 1.5rem; line-height: 1.15; }
+.area-choice strong { font-size: 1.02rem; line-height: 1.25; }
+.area-choice-note { font-size: .68rem; font-weight: 800; color: #475569; line-height: 1.35; text-align: center; }
+.area-choice.selected {
+  border-color: #16a34a; background: linear-gradient(180deg, #ffffff, #dcfce7);
+  box-shadow: 0 0 0 4px rgba(74,222,128,.45), 0 8px 18px rgba(20,83,45,.25);
+}
+.area-choice.area-cave.selected { border-color: #6366f1; box-shadow: 0 0 0 4px rgba(129,140,248,.45), 0 8px 18px rgba(49,46,129,.3); }
+.area-choice.area-volcano.selected { border-color: #ea580c; box-shadow: 0 0 0 4px rgba(251,146,60,.5), 0 8px 18px rgba(124,45,18,.3); }
+.area-choice.area-locked, .area-choice:disabled {
+  cursor: default; opacity: .72; filter: grayscale(.45);
+  background: rgba(241,245,249,.8);
+}
+.area-choice.selected:disabled { opacity: 1; filter: none; }
+
+/* Home adventure panel tint follows the chosen area. */
+.adventure-main-panel.area-theme-cave {
+  background:
+    radial-gradient(circle at 16% 6%, rgba(165,243,252,.55), transparent 36%),
+    radial-gradient(circle at 88% 90%, rgba(129,140,248,.4), transparent 42%),
+    linear-gradient(135deg, #e0e7ff, #c7d2fe 45%, #a5b4fc);
+  border-color: rgba(99,102,241,.75);
+}
+.adventure-main-panel.area-theme-cave .adventure-main-title { color: #312e81; }
+.adventure-main-panel.area-theme-cave .adventure-main-desc { color: #3730a3; }
+.adventure-main-panel.area-theme-cave .home-route-preview i { border-top-color: #6366f1; }
+.adventure-main-panel.area-theme-cave .home-route-note { color: #4338ca; }
+.adventure-main-panel.area-theme-volcano {
+  background:
+    radial-gradient(circle at 16% 6%, rgba(254,215,170,.75), transparent 38%),
+    radial-gradient(circle at 88% 92%, rgba(249,115,22,.45), transparent 44%),
+    linear-gradient(135deg, #fff7ed, #fed7aa 45%, #fecaca);
+  border-color: rgba(234,88,12,.8);
+}
+.adventure-main-panel.area-theme-volcano .adventure-main-title { color: #7c2d12; }
+.adventure-main-panel.area-theme-volcano .adventure-main-desc { color: #9a3412; }
+.adventure-main-panel.area-theme-volcano .home-route-preview i { border-top-color: #ea580c; }
+.adventure-main-panel.area-theme-volcano .home-route-note { color: #c2410c; }
+
+/* Adventure header tint per area. */
+.adventure-header-cave { background: linear-gradient(120deg, rgba(30,27,75,.96), rgba(49,46,129,.94) 55%, rgba(12,74,110,.94)); }
+.adventure-header-volcano { background: linear-gradient(120deg, rgba(69,10,10,.96), rgba(124,45,18,.94) 55%, rgba(69,26,3,.94)); }
+
+/* Map terrain themes: dark rock + crystals, red-black rock + lava. */
+.adventure-terrain.terrain-cave {
+  background:
+    radial-gradient(circle at 14% 16%, rgba(103,232,249,.4), transparent 26%),
+    radial-gradient(circle at 84% 80%, rgba(129,140,248,.45), transparent 32%),
+    radial-gradient(circle at 62% 22%, rgba(165,243,252,.22), transparent 22%),
+    linear-gradient(160deg, rgba(30,27,75,.97), rgba(23,23,50,.98) 55%, rgba(8,47,73,.98));
+  border-color: rgba(129,140,248,.65);
+}
+.adventure-terrain.terrain-cave::before {
+  content: "💎    🪨      💠     🦇  💎       🪨    💠";
+  opacity: .6;
+}
+.adventure-terrain.terrain-cave .terrain-sky {
+  background: linear-gradient(100deg, rgba(103,232,249,.3), rgba(129,140,248,.18) 52%, rgba(34,211,238,.32));
+}
+.adventure-terrain.terrain-cave .map-node-desc,
+.adventure-terrain.terrain-cave .map-node-mark { color: #c7d2fe; }
+.adventure-terrain.terrain-cave .map-node-label { background: rgba(30,27,75,.94); border-color: rgba(165,180,252,.7); }
+.adventure-terrain.terrain-cave .map-node-circle { border-color: #a5b4fc; background: linear-gradient(180deg, #ffffff, #e0e7ff); }
+.adventure-terrain.terrain-cave .map-node.visited .map-node-circle { border-color: #22d3ee; background: linear-gradient(180deg, #ecfeff, #a5f3fc); }
+
+.adventure-terrain.terrain-volcano {
+  background:
+    radial-gradient(circle at 14% 82%, rgba(249,115,22,.55), transparent 30%),
+    radial-gradient(circle at 86% 16%, rgba(239,68,68,.45), transparent 30%),
+    radial-gradient(circle at 58% 88%, rgba(250,204,21,.3), transparent 24%),
+    linear-gradient(160deg, rgba(69,10,10,.97), rgba(41,10,6,.98) 55%, rgba(28,10,10,.98));
+  border-color: rgba(251,146,60,.65);
+}
+.adventure-terrain.terrain-volcano::before {
+  content: "🌋    🪨      🔥     🌋  🪨       🔥    🌋";
+  opacity: .65;
+}
+.adventure-terrain.terrain-volcano .terrain-sky {
+  background: linear-gradient(100deg, rgba(251,146,60,.34), rgba(239,68,68,.2) 52%, rgba(250,204,21,.34));
+}
+.adventure-terrain.terrain-volcano .map-node-desc,
+.adventure-terrain.terrain-volcano .map-node-mark { color: #fed7aa; }
+.adventure-terrain.terrain-volcano .map-node-label { background: rgba(69,10,10,.94); border-color: rgba(253,186,116,.7); }
+.adventure-terrain.terrain-volcano .map-node-circle { border-color: #fdba74; background: linear-gradient(180deg, #ffffff, #ffedd5); }
+.adventure-terrain.terrain-volcano .map-node.visited .map-node-circle { border-color: #f97316; background: linear-gradient(180deg, #fff7ed, #fed7aa); }
+
+/* Keep the desktop home on one screen with the area selector added. */
+@media (min-width: 900px) {
+  .area-selector { margin-bottom: 10px; }
+  .area-choice { min-height: 60px; }
+  .adventure-main-desc { line-height: 1.6; }
+  .adventure-start-button { margin-top: 16px; padding: 19px 14px; }
+  .home-rank-note { margin-top: 12px; }
+  .home-route-preview { margin-top: 16px; }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .area-choice { min-height: 54px; padding: 6px 4px 5px; }
+  .area-choice-icon { font-size: 1.25rem; }
+  .area-choice strong { font-size: .95rem; }
+  .adventure-main-title { font-size: 2rem; }
+  .adventure-start-button { margin-top: 12px; padding: 14px 12px; }
+  .home-route-preview { margin-top: 10px; }
+}
+/* Tablet portrait: two-column home would be cramped, keep stacked with
+   large tap targets. */
+@media (min-width: 600px) and (max-width: 899px) {
+  .adventure-main-panel { grid-template-columns: 190px minmax(0, 1fr); padding: 20px; }
+  .adventure-main-panel .hero-art { width: 190px; }
+  .adventure-main-title { font-size: 1.9rem; }
+  .adventure-main-desc { font-size: 1rem; }
+  .adventure-start-button { font-size: 1.35rem; padding: 20px 10px; }
+  .area-choice { min-height: 72px; }
+  .area-choice-icon { font-size: 1.7rem; }
+  .area-choice strong { font-size: 1.12rem; }
+  .area-choice-note { font-size: .76rem; }
+  .home-entrance { padding: 18px; }
+  .adventure-terrain { height: 700px; }
+}
+@media (max-width: 599px) {
+  .area-selector { gap: 6px; margin-bottom: 10px; }
+  .area-choice { min-height: 62px; padding: 7px 2px 6px; border-radius: 15px; }
+  .area-choice-icon { font-size: 1.3rem; }
+  .area-choice strong { font-size: .92rem; }
+  .area-choice-note { font-size: .62rem; }
+}
+
+/* 0.4.0 screenshot fix: longer area names must not overflow the panel. */
+.adventure-main-title { font-size: clamp(1.7rem, 2.75vw, 2.05rem); white-space: nowrap; }
+@media (max-width: 899px) {
+  .adventure-main-title { font-size: 1.42rem; }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  .adventure-main-title { font-size: 1.9rem; }
+}
+@media (max-width: 420px) {
+  .adventure-main-title { font-size: 1.18rem; }
+}

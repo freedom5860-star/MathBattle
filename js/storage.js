@@ -9,7 +9,7 @@
   'use strict';
 
   const STORAGE_KEY = 'comboForgeSaveV1';
-  const SAVE_VERSION = 4;
+  const SAVE_VERSION = 5;
   const MAX_PROFILES = 4;
   const LEGACY_LEVEL_THRESHOLDS = [0, 30, 70, 120, 180];
 
@@ -53,13 +53,21 @@
   }
 
   const ADVENTURE_NODE_TYPES = ['enemy', 'strong', 'treasure', 'rest', 'boss'];
-  const ADVENTURE_NODE_SCENES = ['river', 'bigTree', 'flowers', 'hill', 'pond', 'rocks', 'meadow', 'stump', 'castle'];
+  const ADVENTURE_NODE_SCENES = Data.AREAS.flatMap((area) => [...area.scenes, area.bossScene]);
   const ITEM_IDS = Data.ADVENTURE_ITEMS.map((item) => item.id);
 
-  function sanitizeAdventureNode(value, layer, slot, count) {
+  function sanitizeAdventureNode(value, layer, slot, count, area) {
     const source = value && typeof value === 'object' ? value : {};
     const type = ADVENTURE_NODE_TYPES.includes(source.type) ? source.type : (layer >= 4 ? 'boss' : 'enemy');
-    const base = Data.ADVENTURE.nodes[type];
+    // Keep the saved monster species when it belongs to this area and
+    // node type; stats always come from the area template so corrupt
+    // saves cannot invent HP or rewards.
+    let enemyIndex = 0;
+    if (type === 'enemy' && typeof source.artId === 'string') {
+      const found = area.enemies.findIndex((monster) => monster.artId === source.artId);
+      if (found >= 0) enemyIndex = found;
+    }
+    const base = Data.areaNodeTemplate(area, type, enemyIndex);
     const pos = source.pos && typeof source.pos === 'object' ? source.pos : {};
     const fallbackPos = { x: 50, y: 50, mx: 50, my: 50 };
     return Object.assign({}, base, {
@@ -68,7 +76,7 @@
       slot,
       scene: ADVENTURE_NODE_SCENES.includes(source.scene)
         ? source.scene
-        : (type === 'boss' ? 'castle' : ADVENTURE_NODE_SCENES[(layer * 3 + slot) % 8]),
+        : (type === 'boss' ? area.bossScene : area.scenes[(layer * 3 + slot) % area.scenes.length]),
       next: Array.isArray(source.next)
         ? source.next.filter((id) => typeof id === 'string').map((id) => id.slice(0, 60)).slice(0, 3)
         : [],
@@ -202,7 +210,8 @@
 
   function sanitizeAdventure(value, collection) {
     if (!value || typeof value !== 'object') return null;
-    if (value.areaId !== 'forest') return null;
+    if (!Data.AREAS.some((area) => area.id === value.areaId)) return null;
+    const area = Data.areaById(value.areaId);
     const rawMap = Array.isArray(value.map) ? value.map : [];
     // New maps are layers of 2-3-2-3 nodes plus the boss; legacy maps were
     // four rows of two. Keep whichever shape was saved (1-3 nodes a layer)
@@ -212,10 +221,10 @@
       const row = Array.isArray(rawMap[layer]) ? rawMap[layer].slice(0, 3) : [];
       const count = Math.max(2, row.length);
       map.push(Array.from({ length: count }, (_, slot) =>
-        sanitizeAdventureNode(row[slot], layer, slot, count)));
+        sanitizeAdventureNode(row[slot], layer, slot, count, area)));
     }
     const bossRow = Array.isArray(rawMap[4]) ? rawMap[4] : [];
-    map.push([sanitizeAdventureNode(bossRow[0] && bossRow[0].type === 'boss' ? bossRow[0] : { type: 'boss' }, 4, 0, 1)]);
+    map.push([sanitizeAdventureNode(bossRow[0] && bossRow[0].type === 'boss' ? bossRow[0] : { type: 'boss' }, 4, 0, 1, area)]);
     // Node ids must be unique for edges/history to make sense.
     const seenIds = new Set();
     map.flat().forEach((node) => {
@@ -295,7 +304,7 @@
       : [weapon.weaponId];
     const last = value.lastNodeResult && typeof value.lastNodeResult === 'object' ? value.lastNodeResult : null;
     return {
-      areaId: 'forest',
+      areaId: area.id,
       weapon,
       usedWeaponIds,
       map,
@@ -342,6 +351,7 @@
       unlockedWeapons,
       collection,
       forgeRank: 1,
+      selectedAreaId: 'forest',
       unlocked: { slime: true, goblin: false, golem: false },
       records: {
         bestCombo: 0,
@@ -350,7 +360,12 @@
         totalWins: 0,
         stageBest: { slime: 0, goblin: 0, golem: 0 },
         adventureClears: 0,
-        adventureBestStars: 0
+        adventureBestStars: 0,
+        areas: {
+          forest: { clears: 0, bestStars: 0 },
+          cave: { clears: 0, bestStars: 0 },
+          volcano: { clears: 0, bestStars: 0 }
+        }
       },
       adventure: null,
       settings: { sound: true, animation: true }
@@ -398,6 +413,24 @@
       ? value.equippedWeaponId
       : 'flame_sword';
 
+    const rawAreas = records.areas && typeof records.areas === 'object' ? records.areas : {};
+    const legacyClears = safeNumber(records.adventureClears, 0, 0, 999999);
+    const legacyBest = safeNumber(records.adventureBestStars, 0, 0, 3);
+    const areaRecords = {};
+    Data.AREAS.forEach((area) => {
+      const entry = rawAreas[area.id] && typeof rawAreas[area.id] === 'object' ? rawAreas[area.id] : {};
+      areaRecords[area.id] = {
+        clears: Math.max(
+          safeNumber(entry.clears, 0, 0, 999999),
+          area.id === 'forest' ? legacyClears : 0),
+        bestStars: Math.max(
+          safeNumber(entry.bestStars, 0, 0, 3),
+          area.id === 'forest' ? legacyBest : 0)
+      };
+    });
+    const totalClears = Data.AREAS.reduce((sum, area) => sum + areaRecords[area.id].clears, 0);
+    const totalBest = Data.AREAS.reduce((best, area) => Math.max(best, areaRecords[area.id].bestStars), 0);
+
     return {
       id: typeof value.id === 'string' && value.id ? value.id : base.id,
       color: base.color,
@@ -407,6 +440,9 @@
       unlockedWeapons,
       collection,
       forgeRank: Math.max(forgeRank, Math.min(5, legacyForgeRank)),
+      selectedAreaId: Data.AREAS.some((area) => area.id === value.selectedAreaId)
+        ? value.selectedAreaId
+        : 'forest',
       unlocked: {
         slime: true,
         goblin: unlocked.goblin === true,
@@ -422,8 +458,9 @@
           goblin: safeNumber(stageBest.goblin, 0, 0, 999999999),
           golem: safeNumber(stageBest.golem, 0, 0, 999999999)
         },
-        adventureClears: safeNumber(records.adventureClears, 0, 0, 999999),
-        adventureBestStars: safeNumber(records.adventureBestStars, 0, 0, 3)
+        adventureClears: Math.max(legacyClears, totalClears),
+        adventureBestStars: totalBest,
+        areas: areaRecords
       },
       adventure: sanitizeAdventure(value.adventure, collection),
       settings: {
