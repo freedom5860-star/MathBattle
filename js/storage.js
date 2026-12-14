@@ -187,17 +187,28 @@
     if (value.kind === 'rarityUp') {
       return { kind: 'rarityUp', rarity: safeNumber(value.rarity, Math.min(5, currentWeapon.rarity + 1), 1, 5) };
     }
+    if (value.kind === 'capReward') {
+      return {
+        kind: 'capReward',
+        coins: safeNumber(value.coins, 30, 0, 9999),
+        stones: safeNumber(value.stones, 1, 0, 99),
+        rarity: safeNumber(value.rarity, currentWeapon.rarity, 1, 5)
+      };
+    }
     if (value.kind === 'item') {
       return { kind: 'item', itemId: ITEM_IDS.includes(value.itemId) ? value.itemId : 'hintGlasses' };
     }
     return null;
   }
 
-  function defaultRewardChoices(currentWeapon) {
+  function defaultRewardChoices(currentWeapon, areaCap) {
+    const cap = areaCap || 5;
     const other = Data.WEAPONS.find((weapon) => weapon.id !== currentWeapon.weaponId) || Data.WEAPONS[0];
     return [
-      { kind: 'newWeapon', weaponId: other.id, rarity: currentWeapon.rarity },
-      { kind: 'rarityUp', rarity: Math.min(5, currentWeapon.rarity + 1) },
+      { kind: 'newWeapon', weaponId: other.id, rarity: Math.min(cap, currentWeapon.rarity) },
+      currentWeapon.rarity >= cap
+        ? { kind: 'capReward', coins: 30, stones: 1, rarity: cap }
+        : { kind: 'rarityUp', rarity: Math.min(cap, currentWeapon.rarity + 1) },
       { kind: 'item', itemId: 'hintGlasses' }
     ];
   }
@@ -246,6 +257,10 @@
         : 0;
       weapon = sanitizeWeaponInstance({ weaponId: value.weaponId, rarity: 1 + bonus }, 'flame_sword');
     }
+    // Balance A: an in-progress adventure from before 0.7.0 may hold a
+    // rarity above its area cap; clamp it on load.
+    const areaCap = Math.min(5, Math.max(1, Math.floor(Number(area.rarityCap) || 5)));
+    weapon.rarity = Math.min(weapon.rarity, areaCap);
     const itemsSource = value.items && typeof value.items === 'object' ? value.items : {};
     const items = {
       // Barrier was replaced by hint glasses in 0.3.1; convert old counts.
@@ -280,7 +295,7 @@
       draftCandidates.findIndex((other) => other.weaponId === item.weaponId) === index);
     // Candidates saved before the collection cap existed are capped too.
     draftCandidates.forEach((item) => {
-      item.rarity = Math.min(item.rarity, collectionRarityCap(collection, item.weaponId));
+      item.rarity = Math.min(item.rarity, collectionRarityCap(collection, item.weaponId), areaCap);
     });
     if (phase === 'draft' && !draftCandidates.length) {
       draftCandidates = [
@@ -292,12 +307,19 @@
       ? value.pendingChoices.map((choice) => sanitizeChoice(choice, weapon)).filter(Boolean).slice(0, 3)
       : [];
     pendingChoices.forEach((choice) => {
-      if (choice.kind === 'newWeapon') {
-        choice.rarity = Math.min(choice.rarity, collectionRarityCap(collection, choice.weaponId));
-      }
+      // Balance B: a switch candidate inherits the current rarity, so it
+      // is only bounded by the area cap, not the collection cap.
+      if (choice.kind === 'newWeapon') choice.rarity = Math.min(choice.rarity, areaCap);
+      if (choice.kind === 'rarityUp') choice.rarity = Math.min(choice.rarity, areaCap);
     });
+    // A saved rarity-up at the area cap becomes the alternative reward.
+    pendingChoices = pendingChoices.map((choice) => (
+      choice.kind === 'rarityUp' && weapon.rarity >= areaCap
+        ? { kind: 'capReward', coins: 30, stones: 1, rarity: areaCap }
+        : choice
+    ));
     if (phase === 'reward' && pendingChoices.length < 3) {
-      pendingChoices = defaultRewardChoices(weapon);
+      pendingChoices = defaultRewardChoices(weapon, areaCap);
     }
     const usedWeaponIds = Array.isArray(value.usedWeaponIds)
       ? value.usedWeaponIds.filter((id) => Data.WEAPONS.some((weaponItem) => weaponItem.id === id)).slice(0, 20)

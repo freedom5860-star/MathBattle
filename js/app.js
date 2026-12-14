@@ -18,6 +18,7 @@
   const screens = {
     profile: document.getElementById('screen-profile'),
     home: document.getElementById('screen-home'),
+    free: document.getElementById('screen-free'),
     upgrade: document.getElementById('screen-upgrade'),
     zukan: document.getElementById('screen-zukan'),
     battle: document.getElementById('screen-battle'),
@@ -336,12 +337,12 @@
       const isCurrent = current.adventure && current.adventure.areaId === item.id;
       const disabled = !unlocked || (current.adventure && !isCurrent);
       const note = !unlocked
-        ? `🔒 ${item.id === 'cave' ? 'もりクリアで開放' : 'どうくつクリアで開放'}`
+        ? `🔒 ${item.id === 'cave' ? 'もりクリアでかいほう' : 'どうくつクリアでかいほう'}`
         : isCurrent
-          ? 'ぼうけんの とちゅうだよ'
+          ? 'とちゅうだよ'
           : record.clears
             ? `クリア ${record.clears}かい ${'🏅'.repeat(record.bestStars)}`
-            : `ボスは ${item.bossName}`;
+            : '';
       return `
             <button class="area-choice area-${item.theme} ${area.id === item.id ? 'selected' : ''} ${unlocked ? '' : 'area-locked'}"
               data-area="${item.id}" ${disabled ? 'disabled' : ''} aria-pressed="${area.id === item.id}">
@@ -367,8 +368,8 @@
           ${colorLabel(current.color)}
         </span>
         ${resourceBar(current)}
-        <button id="toggle-records" class="btn home-tool-button">🏆 きろく</button>
-        <button id="toggle-settings" class="btn home-tool-button">⚙️ せってい</button>
+        <button id="toggle-records" class="btn home-tool-button" aria-label="きろく">🏆<span>きろく</span></button>
+        <button id="toggle-settings" class="btn home-tool-button" aria-label="せってい">⚙️<span>せってい</span></button>
       </div>
       </div>
       <div class="home-main">
@@ -385,9 +386,6 @@
             <button id="start-adventure" class="btn btn-adventure adventure-start-button">${current.adventure
               ? `${area.icon} ぼうけんの つづき（${adventureStep}／5）`
               : `${area.icon} ぼうけん スタート！`}</button>
-            <p class="home-rank-note">かじやランク ${current.forgeRank}：ぼうけんのぶきこうほで ★がおおいぶきが でやすくなるよ</p>
-            <div class="home-route-preview" aria-hidden="true"><span>🏁</span><i></i><span>${area.enemies[0].icon}</span><i></i><span>🎁</span><i></i><span>🌙</span><i></i><span>${area.boss.icon}</span></div>
-            <p class="home-route-note">みちをえらんで ボスをめざそう</p>
           </div>
           <div id="records-panel" class="home-popover" hidden>
             <button class="popover-close" data-close-popover="records-panel" aria-label="きろくをとじる">×</button>
@@ -417,77 +415,27 @@
             <div class="button-row" style="margin-top:16px">
               <button id="switch-profile" class="btn btn-ghost">プロフィールをかえる</button>
             </div>
-            <p class="muted small" style="margin:12px 0 0;line-height:1.7">📱 ホーム画面に ついかすると、アプリみたいに あそべるよ。<br>iPhoneは きょうゆうメニューから「ホーム画面に ついか」、Androidは メニューから「アプリを インストール」か「ホーム画面に ついか」を えらんでね。</p>
+            <p class="muted small" style="margin:12px 0 0;line-height:1.7">📱 ホームがめんに ついかすると、アプリみたいに あそべるよ。<br>iPhoneは きょうゆうメニューから「ホームがめんに ついか」、Androidは メニューから「アプリを インストール」か「ホームがめんに ついか」を えらんでね。</p>
             <p class="muted small" style="margin:12px 0 0;text-align:right">バージョン ${Data.APP_VERSION}</p>
           </div>
         </section>
 
-        <div class="home-side">
-          <div class="home-entrances">
-            <button id="open-upgrade" class="panel home-entrance home-entrance-forge ${forgeReady ? 'enhance-ready' : ''}">
-              ${forgeReady ? '<span class="home-notice" aria-label="できることがあるよ">!</span>' : ''}
-              <span class="home-entrance-icon" aria-hidden="true">🔨</span>
-              <strong>かじや</strong>
-              <span>あたらしいぶきの かいほうと<br>かじやランクアップ</span>
-            </button>
-            <button id="open-zukan" class="panel home-entrance home-entrance-zukan">
-              <span class="home-entrance-icon" aria-hidden="true">📖</span>
-              <strong>ぶきずかん</strong>
-              <span>あつめた★ ${collectedStars}／${totalStars}<br>コレクションを みる</span>
-            </button>
-          </div>
-        <section class="panel free-battle-panel" aria-labelledby="free-battle-title">
-          <h2 class="section-title free-battle-title" id="free-battle-title">⚔️ フリーバトル</h2>
-          <p class="muted small free-battle-note">けいさんは ランダムだよ。すきな てきと ぶきで れんしゅうできるよ</p>
-          <div class="enemy-grid free-enemy-grid">
-            ${Data.ENEMIES.map((enemy) => {
-              const unlocked = current.unlocked[enemy.id];
-              return `
-              <button class="enemy-card ${selectedEnemyId === enemy.id ? 'selected' : ''} ${unlocked ? '' : 'enemy-locked'}" data-enemy="${enemy.id}" ${unlocked ? '' : 'disabled'} aria-pressed="${selectedEnemyId === enemy.id}">
-                <span class="enemy-art">${Art.enemyArt(enemy.id)}</span>
-                <h3>${enemy.name}</h3>
-                ${unlocked
-                  ? `<span class="badge ${enemy.difficulty.toLowerCase()}">${enemy.difficultyLabel}</span>`
-                  : '<span class="lock-note">🔒 まえのてきを<br>たおすと あえるよ</span>'}
-                <p class="stat-line">HP ${enemy.maxHp}</p>
-              </button>`;
-            }).join('')}
-          </div>
-          <p class="free-weapon-selected" aria-live="polite">そうび中：${escapeHtml(equipped.name)} ${rarityStars(freeRarity)}／こうげきりょく ${Logic.weaponAttack(equipped, freeRarity)}</p>
-          <div class="free-weapon-strip" role="group" aria-label="フリーバトルのぶきをえらぶ">
-            ${Data.WEAPONS.filter((weapon) => current.unlockedWeapons[weapon.id]).map((weapon) => `
-              <button class="weapon-card free-weapon-chip ${current.equippedWeaponId === weapon.id ? 'selected' : ''}" data-weapon="${weapon.id}" aria-pressed="${current.equippedWeaponId === weapon.id}" aria-label="${escapeHtml(weapon.name)} ${rarityStars(freeRarity)}">
-                <span class="weapon-art-box">${Art.weaponArt(weapon.id, { rarity: freeRarity })}</span>
-                <h3>${weapon.name}</h3>
-                <p class="level-stars">${rarityStars(freeRarity)}</p>
-              </button>`).join('')}
-          </div>
-          <button id="start-battle" class="btn btn-primary free-start-button">⚔️ フリーバトル スタート</button>
-          <p class="muted center small free-battle-desc">${escapeHtml(Data.enemyById(selectedEnemyId).description)}</p>
-        </section>
-        </div>
+        <nav class="home-entrances" aria-label="ホームのメニュー">
+          <button id="open-upgrade" class="home-entrance home-entrance-forge ${forgeReady ? 'enhance-ready' : ''}">
+            ${forgeReady ? '<span class="home-notice" aria-label="できることがあるよ">!</span>' : ''}
+            <span class="home-entrance-icon" aria-hidden="true">🔨</span><strong>かじや</strong>
+          </button>
+          <button id="open-zukan" class="home-entrance home-entrance-zukan">
+            <span class="home-entrance-icon" aria-hidden="true">📖</span><strong>ぶきずかん</strong>
+            <span class="home-entrance-sub">★ ${collectedStars}／${totalStars}</span>
+          </button>
+          <button id="open-free" class="home-entrance home-entrance-free">
+            <span class="home-entrance-icon" aria-hidden="true">⚔️</span><strong>フリーバトル</strong>
+          </button>
+        </nav>
       </div>
       </div>`;
 
-    screens.home.querySelectorAll('[data-enemy]').forEach((button) => {
-      button.addEventListener('click', () => {
-        selectedEnemyId = button.dataset.enemy;
-        Audio.unlock(); Audio.click();
-        renderHome();
-      });
-    });
-    screens.home.querySelectorAll('[data-weapon]').forEach((button) => {
-      button.addEventListener('click', () => {
-        current.equippedWeaponId = button.dataset.weapon;
-        persist();
-        Audio.unlock(); Audio.click();
-        renderHome();
-      });
-    });
-    document.getElementById('start-battle').addEventListener('click', () => {
-      Audio.unlock(); Audio.click();
-      startBattle(selectedEnemyId);
-    });
     screens.home.querySelectorAll('[data-area]').forEach((button) => {
       button.addEventListener('click', () => {
         if (current.adventure) return;
@@ -505,6 +453,10 @@
       Audio.unlock(); Audio.click();
       upgradeWeaponId = current.equippedWeaponId;
       renderUpgrade();
+    });
+    document.getElementById('open-free').addEventListener('click', () => {
+      Audio.unlock(); Audio.click();
+      renderFreeBattle();
     });
     document.getElementById('open-zukan').addEventListener('click', () => {
       Audio.unlock(); Audio.click();
@@ -536,7 +488,80 @@
       });
     });
     showScreen('home');
-    const weaponStrip = screens.home.querySelector('.free-weapon-strip');
+  }
+
+  // Free battle lives on its own screen so choosing a monster or weapon
+  // never scrolls the home screen back to the top.
+  function renderFreeBattle() {
+    const current = profile();
+    if (!current) { renderProfiles(); return; }
+    applySettings();
+    if (!current.unlocked[selectedEnemyId]) selectedEnemyId = 'slime';
+    if (!current.unlockedWeapons[current.equippedWeaponId]) current.equippedWeaponId = 'flame_sword';
+    const equipped = Data.weaponById(current.equippedWeaponId);
+    const freeRarity = Logic.standardRarity(current.forgeRank);
+    screens.free.innerHTML = `
+      <div class="free-shell">
+        <div class="top-bar free-top-bar">
+          <h1 class="section-title free-battle-title" id="free-battle-title">⚔️ フリーバトル</h1>
+          ${resourceBar(current)}
+        </div>
+        <section class="panel free-battle-panel" aria-label="フリーバトルのじゅんび">
+          <p class="muted small free-battle-note">けいさんは ランダムだよ</p>
+          <div class="enemy-grid free-enemy-grid">
+            ${Data.ENEMIES.map((enemy) => {
+              const unlocked = current.unlocked[enemy.id];
+              return `
+              <button class="enemy-card ${selectedEnemyId === enemy.id ? 'selected' : ''} ${unlocked ? '' : 'enemy-locked'}" data-enemy="${enemy.id}" ${unlocked ? '' : 'disabled'} aria-pressed="${selectedEnemyId === enemy.id}">
+                <span class="enemy-art">${Art.enemyArt(enemy.id)}</span>
+                <h3>${enemy.name}</h3>
+                ${unlocked
+                  ? `<span class="badge ${enemy.difficulty.toLowerCase()}">${enemy.difficultyLabel}</span>`
+                  : '<span class="lock-note">🔒 まえのてきを<br>たおすと あえるよ</span>'}
+                <p class="stat-line">HP ${enemy.maxHp}</p>
+              </button>`;
+            }).join('')}
+          </div>
+          <p class="free-weapon-selected" aria-live="polite">${escapeHtml(equipped.name)} ${rarityStars(freeRarity)}／こうげきりょく ${Logic.weaponAttack(equipped, freeRarity)}</p>
+          <div class="free-weapon-strip" role="group" aria-label="フリーバトルのぶきをえらぶ">
+            ${Data.WEAPONS.filter((weapon) => current.unlockedWeapons[weapon.id]).map((weapon) => `
+              <button class="weapon-card free-weapon-chip ${current.equippedWeaponId === weapon.id ? 'selected' : ''}" data-weapon="${weapon.id}" aria-pressed="${current.equippedWeaponId === weapon.id}" aria-label="${escapeHtml(weapon.name)} ${rarityStars(freeRarity)}">
+                <span class="weapon-art-box">${Art.weaponArt(weapon.id, { rarity: freeRarity })}</span>
+                <h3>${weapon.name}</h3>
+                <p class="level-stars">${rarityStars(freeRarity)}</p>
+              </button>`).join('')}
+          </div>
+          <button id="start-battle" class="btn btn-primary free-start-button">⚔️ スタート</button>
+        </section>
+        <nav class="upgrade-action-bar free-action-bar" aria-label="フリーバトルのそうさ">
+          <button id="free-home" class="btn">🏠 ホームへ</button>
+        </nav>
+      </div>`;
+    screens.free.querySelectorAll('[data-enemy]').forEach((button) => {
+      button.addEventListener('click', () => {
+        selectedEnemyId = button.dataset.enemy;
+        Audio.unlock(); Audio.click();
+        renderFreeBattle();
+      });
+    });
+    screens.free.querySelectorAll('[data-weapon]').forEach((button) => {
+      button.addEventListener('click', () => {
+        current.equippedWeaponId = button.dataset.weapon;
+        persist();
+        Audio.unlock(); Audio.click();
+        renderFreeBattle();
+      });
+    });
+    document.getElementById('start-battle').addEventListener('click', () => {
+      Audio.unlock(); Audio.click();
+      startBattle(selectedEnemyId);
+    });
+    document.getElementById('free-home').addEventListener('click', () => {
+      Audio.click();
+      renderHome();
+    });
+    showScreen('free');
+    const weaponStrip = screens.free.querySelector('.free-weapon-strip');
     const selectedChip = weaponStrip && weaponStrip.querySelector('.free-weapon-chip.selected');
     if (weaponStrip && selectedChip) {
       requestAnimationFrame(() => {
@@ -552,10 +577,10 @@
   function adventureItemSummary(adventure) {
     const items = adventure.items;
     const parts = [];
-    if (items.hintGlasses) parts.push(`👓 ヒントのめがね ${items.hintGlasses}こ（つぎのたたかいで まちがいのこたえが1つ うすくなる）`);
+    if (items.hintGlasses) parts.push(`👓 ヒントのめがね ${items.hintGlasses}こ`);
     if (items.startCombo) parts.push(`🔥 さいしょから コンボ${items.startCombo * 2}！`);
     if (items.nextStartCombo) parts.push(`🌙 つぎは さいしょから コンボ${items.nextStartCombo}！`);
-    return parts.length ? parts.join(' ／ ') : 'まだアイテムはないよ。てきをたおすと えらべるよ。';
+    return parts.length ? parts.join(' ／ ') : 'まだアイテムはないよ。';
   }
 
   function startOrResumeAdventure(areaId) {
@@ -577,7 +602,7 @@
         history: [],
         currentNodeId: null,
         phase: 'draft',
-        draftCandidates: Logic.draftCandidates(current, Math.random),
+        draftCandidates: Logic.draftCandidates(current, Math.random, area.id),
         pendingChoices: [],
         lastNodeResult: null,
         items: Logic.emptyAdventureItems(),
@@ -610,15 +635,6 @@
     renderAdventure();
   }
 
-  function nodeRewardText(node) {
-    if (node.type === 'enemy') return `🪙${node.coins}`;
-    if (node.type === 'strong') return `🪙${node.coins} 💎${node.stones} ⭐ごほうび大`;
-    if (node.type === 'treasure') return `🎁 アイテム＋🪙${node.coins} 💎${node.stones}`;
-    if (node.type === 'rest') return '👓＋コンボ2';
-    if (node.type === 'boss') return `🪙${node.coins} 💎${node.stones}`;
-    return '';
-  }
-
   // One round map node. Reachable nodes glow, visited nodes turn green,
   // and nodes the chosen route has cut off are dimmed.
   const SCENE_ART = {
@@ -641,16 +657,13 @@
       <button class="map-node ${node.type} ${stateClass}" data-adventure-node="${node.id}"
         style="--x:${node.pos.x}%;--y:${node.pos.y}%;--mx:${node.pos.mx}%;--my:${node.pos.my}%"
         ${canGo ? '' : 'disabled'}
-        aria-label="${escapeHtml(node.label)} ${escapeHtml(node.description)} ごほうび ${escapeHtml(nodeRewardText(node))}${canGo ? ' ここへすすめる' : ''}">
+        aria-label="${escapeHtml(node.label)} ${escapeHtml(node.description)}">
         ${isCurrent ? '<span class="map-hero-marker" aria-hidden="true">🧭</span>' : ''}
         <span class="map-scene scene-${escapeHtml(node.scene || 'meadow')}" aria-hidden="true">${SCENE_ART[node.scene] || '🌿'}</span>
         <span class="map-node-circle">${art}</span>
         <span class="map-node-label">${escapeHtml(node.label)}</span>
         <span class="map-node-desc">${escapeHtml(node.description)}</span>
-        <span class="map-node-reward">${escapeHtml(nodeRewardText(node))}</span>
         ${visited ? '<span class="map-node-mark">✓ すすんだ</span>' : ''}
-        ${canGo ? '<span class="map-node-mark go-mark">ここへ すすめるよ</span>' : ''}
-        ${cutOff ? '<span class="map-node-mark">このみちは いけない</span>' : ''}
       </button>`;
   }
 
@@ -723,8 +736,7 @@
       <section class="panel adventure-choice-panel draft-panel draft-stage" aria-labelledby="draft-title">
         <p class="draft-kicker">${Data.areaById(adventure.areaId).icon} ${Data.areaById(adventure.areaId).name} スタート！</p>
         <h2 class="section-title draft-title" id="draft-title">⚔️ ぼうけんの<ruby>武器<rt>ぶき</rt></ruby>を えらぼう！</h2>
-        <p class="muted">${count}つのなかから すきなものを えらんでね。ほしがおおいほど つよいよ。<br>
-        えらんだら、マップで みちをえらんで すすもう。</p>
+        <p class="muted">ほしがおおいほど つよいよ</p>
         <div class="buff-choice-grid draft-grid draft-grid-${count}">
           ${adventure.draftCandidates.map((candidate, index) => {
             const weapon = Data.weaponById(candidate.weaponId);
@@ -766,15 +778,24 @@
               </button>`;
             }
             if (choice.kind === 'rarityUp') {
-              const maxed = adventure.weapon.rarity >= 5;
+              const maxed = adventure.weapon.rarity >= Logic.areaRarityCap(adventure.areaId);
               const attack = Logic.weaponAttack(currentWeapon, choice.rarity);
               return `
               <button class="buff-card rarity-${choice.rarity} rarity-frame-${choice.rarity}" data-reward-choice="${index}">
                 <span class="draft-weapon-art">${Art.weaponArt(currentWeapon.id, { rarity: choice.rarity })}</span>
                 <strong>いまのぶきを きたえる</strong>
                 <span>${currentWeapon.icon} ${currentWeapon.name}</span>
-                <span class="rarity-stars">${rarityStars(adventure.weapon.rarity)} → ${rarityStars(choice.rarity)}</span>
-                <span>${maxed ? 'ほしは さいこうだよ！ コイン30こ もらえる' : `こうげきりょく ${currentAttack} → ${attack} ⬆`}</span>
+                <span class="rarity-stars reward-stars"><span>${rarityStars(adventure.weapon.rarity)}</span><span aria-hidden="true">→</span><span>${rarityStars(choice.rarity)}</span></span>
+                <span>${maxed ? 'このエリアでは さいこうの★だよ' : `こうげきりょく ${currentAttack} → ${attack} ⬆`}</span>
+              </button>`;
+            }
+            if (choice.kind === 'capReward') {
+              return `
+              <button class="buff-card rarity-${adventure.weapon.rarity} rarity-frame-${adventure.weapon.rarity}" data-reward-choice="${index}">
+                <span class="buff-icon" aria-hidden="true">🪙💎</span>
+                <strong>ごほうびをもらう</strong>
+                <span>このエリアでは さいこうの★だよ</span>
+                <span>コイン${choice.coins}こ＋きょうかせき${choice.stones}こ</span>
               </button>`;
             }
             const item = itemDefinition(choice.itemId);
@@ -790,22 +811,12 @@
       </section>`;
   }
 
-  function nextDestinationText(adventure) {
-    const byId = new Map(adventure.map.flat().map((node) => [node.id, node]));
-    const next = Logic.reachableNodeIds(adventure.map, adventure.currentNodeId)
-      .map((id) => byId.get(id)).filter(Boolean);
-    if (!next.length) return 'つぎのみちを えらぼう！';
-    if (next.some((node) => node.type === 'boss')) return 'つぎは ボスだよ！';
-    return `つぎは ${next.map((node) => node.label).join(' か ')} のみちだよ`;
-  }
-
   function adventureHeader(current) {
     const area = Data.areaById(current.adventure ? current.adventure.areaId : current.selectedAreaId);
     return `
         <div class="adventure-header adventure-header-${area.theme}">
           <div>
             <h1 class="adventure-title" id="adventure-title">${area.icon} ${area.name}</h1>
-            <p class="adventure-subtitle">みちをえらんで、ボスの${area.bossName}をめざそう。しっぱいでおわりにはならないよ。</p>
           </div>
           <div class="adventure-header-actions">
             ${resourceBar(current)}
@@ -869,7 +880,6 @@
           <div class="adventure-node-result-copy">
             <h2 class="section-title" id="node-result-title">${escapeHtml(adventure.lastNodeResult.title)}</h2>
             <p class="node-result-message">${escapeHtml(adventure.lastNodeResult.message)}</p>
-            <p class="muted small">${escapeHtml(nextDestinationText(adventure))}</p>
           </div>
           <button id="adventure-continue" class="btn btn-primary adventure-continue-btn">つぎへ すすむ ➜</button>
         </section>`;
@@ -882,8 +892,7 @@
               <span class="badge normal">${progress}／5</span>
             </div>
             ${adventureMapHtml(adventure)}
-            <p class="muted small center adventure-map-hint">⭐のところが いまいるばしょ。ひかっている まるを おして すすもう。<br>
-            えらんだみちで、つぎにいけるばしょが かわるよ。</p>
+            <p class="muted small center adventure-map-hint">ひかっている まるを おして すすもう</p>
           </section>`;
     }
 
@@ -952,7 +961,7 @@
       if (node.type === 'treasure') {
         // The main treasure reward is usable right away; coins/stones are a bonus.
         let mainReward;
-        if (adventure.weapon.rarity < 5) {
+        if (adventure.weapon.rarity < Logic.areaRarityCap(adventure.areaId)) {
           const beforeRarity = adventure.weapon.rarity;
           adventure.weapon.rarity += 1;
           recordWeaponUse(current, adventure.weapon.weaponId, adventure.weapon.rarity);
@@ -1001,10 +1010,13 @@
       if (!adventure.usedWeaponIds.includes(choice.weaponId)) adventure.usedWeaponIds.push(choice.weaponId);
       recordWeaponUse(current, choice.weaponId, choice.rarity);
       showToast(`${weaponInstanceLabel(adventure.weapon)}に かえたよ！`);
+    } else if (choice.kind === 'capReward') {
+      grantAdventureRewards(current, adventure, { coins: choice.coins || 30, stones: choice.stones || 1 });
+      showToast(`コイン${choice.coins || 30}こと きょうかせき${choice.stones || 1}こ もらったよ！`);
     } else if (choice.kind === 'rarityUp') {
-      if (adventure.weapon.rarity >= 5) {
-        grantAdventureRewards(current, adventure, { coins: 30 });
-        showToast('ほしは さいこう！ コイン30こ もらったよ！');
+      if (adventure.weapon.rarity >= Logic.areaRarityCap(adventure.areaId)) {
+        grantAdventureRewards(current, adventure, { coins: 30, stones: 1 });
+        showToast('このエリアでは さいこうの★！ コインと きょうかせきを もらったよ！');
       } else {
         const beforeRarity = adventure.weapon.rarity;
         adventure.weapon.rarity = choice.rarity;
@@ -1114,7 +1126,7 @@
     grantAdventureRewards(current, adventure, { coins: node.coins, stones: node.stones });
 
     if (!isBoss) {
-      adventure.pendingChoices = Logic.rewardChoices(adventure.weapon, current, node.type === 'strong', Math.random);
+      adventure.pendingChoices = Logic.rewardChoices(adventure.weapon, current, node.type === 'strong', Math.random, adventure.areaId);
       adventure.phase = 'reward';
       battle = null;
       persist();
@@ -1190,7 +1202,6 @@
             <div class="reward-box"><span>たおした てき</span><strong>${result.totals.wins}たい</strong></div>
           </div>
           <p>さいだいコンボ <strong>${result.maxCombo}</strong> ／ せいかい <strong>${result.correct}</strong>もん ／ ミス <strong>${result.misses}</strong>かい</p>
-          <h2>ぶきずかんに きろくしたよ</h2>
           <div class="exp-breakdown">
             ${result.usedWeaponIds.map((weaponId) => {
               const item = Data.weaponById(weaponId);
@@ -1198,7 +1209,6 @@
               return `<div>${item.icon} ${item.name}： さいこう ${rarityStars(entry.bestRarity)} ／ クリア ${entry.clears}かい</div>`;
             }).join('')}
           </div>
-          <p class="muted small">ぶきとアイテムはリセットされたよ。コインで あたらしいぶきを かいほうしたり、きょうかせきで かじやランクをあげたりできるよ。</p>
           ${result.canUnlock ? '<div class="unlock-banner">🔓 コインで あたらしいぶきを かいほうできるよ！</div>' : ''}
           ${result.canForge ? '<div class="unlock-banner">🔨 きょうかせきで かじやランクをあげられるよ！</div>' : ''}
           <div class="button-row result-actions">
@@ -1265,17 +1275,10 @@
         <div class="forge-rank-copy">
           <h2 class="section-title forge-section-title">かじやランク ${current.forgeRank}</h2>
           <p class="level-stars forge-rank-stars">${rarityStars(current.forgeRank)}</p>
-          <ul class="benefit-list">
-            <li>ぼうけんのぶきこうほ：★がおおいぶきが でやすくなる</li>
-            ${current.forgeRank >= 3
-              ? '<li>こうほのうち1つは、でる★の さいこうで とうじょうするよ</li>'
-              : '<li>ランク3になると、こうほのうち1つが でる★の さいこうで とうじょうするよ</li>'}
-            <li>フリーバトル：${rarityStars(freeRarity)}のぶきで たたかえる</li>
-            ${forgeCost ? `<li>つぎのランク：フリーバトル ${rarityStars(nextFreeRarity)}、こうほも よくなる</li>` : '<li>かじやランクは さいこうだよ！</li>'}
-          </ul>
+          <p class="forge-rank-note">★がおおいぶきが でやすくなるよ。フリーバトルは ${rarityStars(freeRarity)} のぶきで たたかえるよ。</p>
           ${forgeCost
             ? `<p class="cost-line"><strong>ひつようなもの：</strong> 💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${forgeCost}こ（いま ${current.stones}こ）</p>`
-            : '<div class="unlock-banner">かじやランクはさいだいまであがっています！</div>'}
+            : '<div class="unlock-banner">かじやランクは さいこうだよ！</div>'}
         </div>
         <button id="forge-rank-up" class="btn btn-gold forge-rank-button ${canForge ? 'enhance-ready' : ''}" ${canForge ? '' : 'disabled'}>
           ${forgeCost ? (canForge ? '🔨 かじやランクを あげる！' : 'きょうかせきが たりないよ') : 'ランクMAX'}
@@ -1283,7 +1286,6 @@
       </section>
       <section class="panel forge-unlock-panel" aria-label="まだ かいほうしていないぶき">
         <h2 class="section-title forge-section-title">あたらしいぶきの かいほう</h2>
-        <p class="muted">コインやエリアのそざいで かいほうすると、ぼうけんのぶきこうほと フリーバトルに とうじょうするよ。かいほうしたぶきは「ぶきずかん」で みられるよ。</p>
         ${lockedWeapons.length ? `
         <div class="forge-locked-grid">
           ${lockedWeapons.map((weapon) => {
@@ -1301,7 +1303,7 @@
             </article>`;
           }).join('')}
         </div>`
-        : '<div class="unlock-banner forge-all-unlocked">🎉 ぶきは ぜんぶ かいほうしたよ！「ぶきずかん」で コレクションを みてみよう。</div>'}
+        : '<div class="unlock-banner forge-all-unlocked">🎉 ぶきは ぜんぶ かいほうしたよ！</div>'}
       </section>
       <nav class="upgrade-action-bar forge-action-bar" aria-label="かじやのそうさ">
         <button id="upgrade-home" class="btn">🏠 ホームへ</button>
@@ -1324,7 +1326,7 @@
         Audio.levelUp();
         renderUpgrade(null, {
           title: `${weapon.name}を かいほうした！`,
-          detail: 'ぼうけんのぶきこうほと フリーバトルに とうじょうするよ。'
+          detail: 'ぼうけんと フリーバトルで つかえるよ。'
         });
       });
     });
@@ -1339,9 +1341,7 @@
         Audio.enhance();
         renderUpgrade(null, {
           title: `かじやランク ${current.forgeRank} になった！`,
-          detail: current.forgeRank >= 3
-            ? 'ぼうけんのぶきこうほのうち1つが、でる★の さいこうで とうじょうするようになったよ。'
-            : 'ぼうけんのぶきこうほが よくなったよ。'
+          detail: '★がおおいぶきが でやすくなったよ。'
         });
       });
     }
@@ -1373,7 +1373,6 @@
         <section class="panel zukan-head">
           <div>
             <h1 class="section-title" id="zukan-title">📖 ぶきずかん</h1>
-            <p class="muted">ぼうけんで つかったぶきの★が あつまるよ。★があつまるほど、つぎのぼうけんで つよいぶきが でやすくなるよ。</p>
           </div>
           <div class="zukan-progress" aria-label="あつめたわりあい ${percent}パーセント">
             <strong>${ownedSlots}／${totalSlots}</strong>
@@ -1940,7 +1939,6 @@
           <div class="reward-box"><span>スコア</span><strong>${result.score}</strong></div>
         </div>
         <p>さいだいコンボ <strong>${result.maxCombo}</strong> ／ せいかい <strong>${result.correct}</strong>もん ／ ラウンド <strong>${result.rounds}</strong></p>
-        <h2>ぶきずかんに きろくしたよ</h2>
         <div class="exp-breakdown">
           <div>${result.weapon.icon} ${result.weapon.name}： つかったかいすう ${entry.used}かい</div>
           <div>さいこうレアリティ： ${rarityStars(entry.bestRarity)}</div>

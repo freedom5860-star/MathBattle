@@ -279,6 +279,18 @@
     return clamp(Math.max(2, best + 1), 1, 5);
   }
 
+  // Area cap (balance A): forest ★3 / cave ★4 / volcano ★5, so one
+  // adventure cannot always finish at the maximum rarity.
+  function areaRarityCap(areaId) {
+    if (!areaId) return 5;
+    const area = Data.areaById(areaId);
+    return clamp(Math.floor(Number(area && area.rarityCap) || 5), 1, 5);
+  }
+
+  function effectiveRarityCap(profile, weaponId, areaId) {
+    return Math.min(rarityCapFor(profile, weaponId), areaRarityCap(areaId));
+  }
+
   // Forge rank shifts the odds toward the cap; the cap itself comes from
   // the collection record above.
   function rollRarity(forgeRank, rng, bonus, cap) {
@@ -304,12 +316,12 @@
   // weapons are unlocked the draft shows exactly two candidates. From
   // forge rank 3, one candidate is guaranteed to appear at its rarity cap
   // so raising the forge rank is something the player can feel.
-  function draftCandidates(profile, rng) {
+  function draftCandidates(profile, rng, areaId) {
     const random = typeof rng === 'function' ? rng : Math.random;
     const pool = shuffle(unlockedWeaponIds(profile), random);
     const forgeRank = profile && profile.forgeRank ? profile.forgeRank : 1;
     const candidates = pool.slice(0, 3).map((weaponId) => {
-      const cap = rarityCapFor(profile, weaponId);
+      const cap = effectiveRarityCap(profile, weaponId, areaId);
       return { weaponId, rarity: rollRarity(forgeRank, random, 0, cap), cap };
     });
     if (forgeRank >= 3 && candidates.length) {
@@ -322,25 +334,27 @@
   }
 
   // Reward after defeating an enemy: switch weapon / raise rarity / item.
-  // Strong enemies roll a better new weapon (at least the current rarity,
-  // within that weapon's collection cap).
-  function rewardChoices(currentWeapon, profile, strong, rng) {
+  // Balance B: switching inherits the current rarity (within the area
+  // cap), so the choice is "forge +1" vs "try a new weapon at the same
+  // strength". At the area cap the forge slot becomes coins + a stone
+  // instead of a meaningless rarity-up.
+  function rewardChoices(currentWeapon, profile, strong, rng, areaId) {
     const random = typeof rng === 'function' ? rng : Math.random;
     const pool = unlockedWeaponIds(profile);
-    const forgeRank = profile && profile.forgeRank ? profile.forgeRank : 1;
-    const currentRarity = clampRarity(currentWeapon && currentWeapon.rarity);
+    const areaCap = areaRarityCap(areaId);
+    const currentRarity = Math.min(areaCap, clampRarity(currentWeapon && currentWeapon.rarity));
     let newWeaponId = pool[Math.floor(random() * pool.length)];
-    if (pool.length > 1 && newWeaponId === (currentWeapon && currentWeapon.weaponId) && random() < 0.7) {
+    if (pool.length > 1 && newWeaponId === (currentWeapon && currentWeapon.weaponId)) {
       const others = pool.filter((id) => id !== newWeaponId);
       newWeaponId = others[Math.floor(random() * others.length)];
     }
-    const cap = rarityCapFor(profile, newWeaponId);
-    let newRarity = rollRarity(forgeRank, random, strong ? 1 : 0, cap);
-    if (strong) newRarity = Math.min(cap, Math.max(newRarity, currentRarity));
     const item = Data.ADVENTURE_ITEMS[Math.floor(random() * Data.ADVENTURE_ITEMS.length)];
+    const forgeChoice = currentRarity >= areaCap
+      ? { kind: 'capReward', coins: 30, stones: 1, rarity: currentRarity }
+      : { kind: 'rarityUp', rarity: currentRarity + 1 };
     return [
-      { kind: 'newWeapon', weaponId: newWeaponId, rarity: newRarity },
-      { kind: 'rarityUp', rarity: clampRarity(currentRarity + 1) },
+      { kind: 'newWeapon', weaponId: newWeaponId, rarity: currentRarity },
+      forgeChoice,
       { kind: 'item', itemId: item.id }
     ];
   }
@@ -637,6 +651,8 @@
     grantBossMaterial,
     rollRarity,
     rarityCapFor,
+    areaRarityCap,
+    effectiveRarityCap,
     unlockedWeaponIds,
     draftCandidates,
     rewardChoices,

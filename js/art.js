@@ -1,8 +1,8 @@
 (function (root) {
   'use strict';
 
-  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.6.5';
-  const ASSET_VERSION = '0.6.5';
+  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.7.0';
+  const ASSET_VERSION = '0.7.0';
 
   function evolutionStage(rarity) {
     const value = Math.min(5, Math.max(1, Math.floor(rarity) || 1));
@@ -162,7 +162,7 @@
     laser_blaster: 'レーザーブラスター',
     star_staff: 'ほしのスタッフ',
     star_bomb: 'ほしボム',
-    thunder_bow: 'かみなりの弓',
+    thunder_bow: 'かみなりのゆみ',
     dragon_claw: 'ドラゴンのつめ',
     crystal_bomb: 'すいしょうボム',
     magma_launcher: 'マグマランチャー'

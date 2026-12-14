@@ -5,7 +5,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const APP_VERSION = '0.6.5';
+  const APP_VERSION = '0.7.0';
 
   const DIFFICULTY_MULTIPLIER = Object.freeze({
     EASY: 1.0,
@@ -55,9 +55,9 @@
   // Area-limited materials: one drops for certain from each area boss,
   // so the remaining count to a limited weapon is always predictable.
   const MATERIALS = Object.freeze([
-    Object.freeze({ id: 'forest_gem', areaId: 'forest', name: 'もりの宝石', icon: '🌿' }),
+    Object.freeze({ id: 'forest_gem', areaId: 'forest', name: 'もりのほうせき', icon: '🌿' }),
     Object.freeze({ id: 'crystal_shard', areaId: 'cave', name: 'すいしょうのかけら', icon: '🔮' }),
-    Object.freeze({ id: 'lava_crystal', areaId: 'volcano', name: 'ようがんの結晶', icon: '🌋' })
+    Object.freeze({ id: 'lava_crystal', areaId: 'volcano', name: 'ようがんのけっしょう', icon: '🌋' })
   ]);
 
   // pose: melee / gun / throw / bow-staff. family: combo (stronger the
@@ -105,7 +105,7 @@
       specialDescription: 'コンボがすくなくても おおきな ばくはつ'
     }),
     Object.freeze({
-      id: 'thunder_bow', name: 'かみなりの弓', shortName: 'かみなりのゆみ', baseAttack: 8,
+      id: 'thunder_bow', name: 'かみなりのゆみ', shortName: 'かみなりのゆみ', baseAttack: 8,
       icon: '🏹', unlockCost: 650, pose: 'bow', family: 'combo', specialName: 'いかずちのや',
       specialDescription: '4コンボごとに かみなりのやが ついかダメージ'
     }),
@@ -167,10 +167,11 @@
       theme: 'forest',
       operation: 'add',
       operationLabel: '➕ たしざん',
+      rarityCap: 3,
       bossName: 'ゴブリン',
       landmark: '🏰',
       bossScene: 'castle',
-      description: 'ぶきをえらんで、みちをえらんで、\nボスのゴブリンをめざそう！\nてきをたおすと、あたらしいぶきや\nごほうびが えらべるよ。',
+      description: 'ボスのゴブリンをめざそう！',
       unlockText: null,
       restTitle: 'きのしたで ひとやすみ',
       scenes: Object.freeze(['river', 'bigTree', 'flowers', 'hill', 'pond', 'rocks', 'meadow', 'stump']),
@@ -190,10 +191,11 @@
       theme: 'cave',
       operation: 'sub',
       operationLabel: '➖ ひきざん',
+      rarityCap: 4,
       bossName: 'ゴーレム',
       landmark: '💎',
       bossScene: 'crystalGate',
-      description: 'くらい どうくつを すすんで、\nボスのゴーレムをめざそう！\nすいしょうが きらきら ひかっているよ。',
+      description: 'ボスのゴーレムをめざそう！',
       unlockText: 'もりのぼうけんを クリアすると あえるよ',
       restTitle: 'いわのしたで ひとやすみ',
       scenes: Object.freeze(['crystal', 'stalactite', 'undergroundRiver', 'caveMushroom', 'bones', 'torch', 'gem', 'darkHole']),
@@ -213,10 +215,11 @@
       theme: 'volcano',
       operation: 'mixed',
       operationLabel: '➕➖ たしざん＋ひきざん',
+      rarityCap: 5,
       bossName: 'かざんゴーレム',
       landmark: '🌋',
       bossScene: 'volcanoPeak',
-      description: 'ようがんの かざんを のぼって、\nボスのかざんゴーレムをめざそう！\nたしざんと ひきざんが まざって でるよ！',
+      description: 'ボスのかざんゴーレムをめざそう！',
       unlockText: 'どうくつのぼうけんを クリアすると あえるよ',
       restTitle: 'すずしい いわかけで ひとやすみ',
       scenes: Object.freeze(['lavaRiver', 'obsidian', 'ash', 'emberRock', 'basalt', 'smoke', 'magmaPool', 'fireFlower']),
