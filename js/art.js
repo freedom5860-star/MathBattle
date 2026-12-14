@@ -1,8 +1,8 @@
 (function (root) {
   'use strict';
 
-  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.6.2';
-  const ASSET_VERSION = '0.6.2';
+  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.6.3';
+  const ASSET_VERSION = '0.6.3';
 
   function evolutionStage(rarity) {
     const value = Math.min(5, Math.max(1, Math.floor(rarity) || 1));
@@ -253,6 +253,14 @@
   // Backwards-compatible name used by app.js.
   function heroSVG(weaponId, options) {
     return heroArt(weaponId, options);
+  }
+
+  // Weapon-free hero for the home screen: the adventure weapon is
+  // decided by the draft, so home shows no weapon name or rarity.
+  function heroPlain() {
+    return `<div class="hero-plain" role="img" aria-label="赤いスカーフと星の鎧を身につけた主人公">
+      <img class="hero-plain-img" src="${HERO_IMAGE_SRC}" alt="" draggable="false">
+    </div>`;
   }
 
   function slimeSVG() {
@@ -555,5 +563,5 @@
     return enemySVG(node && (node.artId || node.enemyId));
   }
 
-  root.ComboArt = { heroArt, heroSVG, enemySVG, enemyArt, nodeArtSVG, weaponSVG, weaponArt, evolutionStage, heroWeaponSrc, weaponSrc, monsterSrc, WEAPON_ANCHORS, HERO_IMAGE_SRC };
+  root.ComboArt = { heroArt, heroSVG, heroPlain, enemySVG, enemyArt, nodeArtSVG, weaponSVG, weaponArt, evolutionStage, heroWeaponSrc, weaponSrc, monsterSrc, WEAPON_ANCHORS, HERO_IMAGE_SRC };
 })(typeof self !== 'undefined' ? self : this);

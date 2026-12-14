@@ -2088,3 +2088,110 @@ body.no-animation .map-hero-pin, body.no-animation .map-hero-pin-inner { animati
 .draft-weapon-art .art-fallback[hidden],
 .zukan-weapon-art .art-fallback[hidden],
 .rarity-slot-art .art-fallback[hidden] { display: none; }
+
+/* ---- 0.6.3: forge order, battle labels, home hero ---- */
+/* Forge: items -> rank -> unowned weapons only. */
+.forge-title { margin: 0; font-size: 1.5rem; }
+.forge-section-title { margin: 0 0 8px; font-size: 1.2rem; }
+.forge-items, .forge-rank-panel, .forge-unlock-panel { padding: 14px 16px; }
+.forge-item-bar { justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+.forge-rank-panel {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center;
+  background: linear-gradient(180deg, #fffbeb, #fef3c7); border-color: #f59e0b;
+}
+.forge-rank-button { min-height: 64px; padding: 14px 22px; font-size: 1.12rem; white-space: nowrap; }
+.forge-locked-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px; margin-top: 12px;
+}
+.forge-locked-card {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 14px 12px; border-radius: 20px; text-align: center;
+  background: linear-gradient(180deg, #f8fafc, #e2e8f0); border: 3px solid #cbd5e1;
+}
+.forge-locked-ready { border-color: #f59e0b; background: linear-gradient(180deg, #fffbeb, #fef3c7); }
+.forge-locked-art { width: 100%; height: 96px; }
+.forge-locked-card h3 { margin: 2px 0 0; font-size: 1.05rem; }
+.forge-locked-desc { margin: 0; font-weight: 800; color: #475569; line-height: 1.5; font-size: .9rem; }
+.forge-locked-cost { margin: 2px 0; line-height: 1.6; }
+.forge-unlock-button { margin-top: auto; width: 100%; min-height: 52px; }
+.forge-all-unlocked { margin-top: 12px; }
+.forge-action-bar { grid-template-columns: 1fr 1.4fr; }
+@media (max-width: 640px) {
+  .forge-rank-panel { grid-template-columns: minmax(0, 1fr); }
+  .forge-rank-button { width: 100%; }
+  .forge-locked-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .forge-locked-art { height: 80px; }
+}
+
+/* Battle: every label lives in the top bar; the field keeps the
+   diagonal confrontation (hero large lower-left in front, enemy
+   upper-right a little farther away, ground shadows for depth). */
+.battle-top {
+  background: rgba(255,255,255,.82); border: 2px solid rgba(255,255,255,.95);
+  border-radius: 18px; padding: 8px 12px;
+  box-shadow: 0 8px 20px rgba(15,23,42,.14);
+}
+.battle-top-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.battle-round-tag, .battle-node-tag, .battle-weapon-tag, .battle-effect-tag {
+  padding: 3px 10px; border-radius: 999px; font-weight: 900; font-size: .82rem; line-height: 1.5;
+}
+.battle-round-tag { background: #e0e7ff; color: #312e81; }
+.battle-node-tag { background: rgba(20,83,45,.92); color: #ecfdf5; }
+.battle-weapon-row { margin-top: 4px; }
+.battle-weapon-tag { background: rgba(23,37,84,.9); color: #fde047; }
+.battle-effect-tag { background: #fef3c7; color: #92400e; }
+.battle-field { min-height: 320px; }
+.battle-field::before, .battle-field::after {
+  content: ""; position: absolute; border-radius: 50%; pointer-events: none;
+}
+.battle-field::before {
+  left: 2%; bottom: 2px; width: 46%; height: 34px; z-index: 1;
+  background: radial-gradient(ellipse at center, rgba(21,101,52,.4), transparent 70%);
+}
+.battle-field::after {
+  right: 6%; top: 58%; width: 38%; height: 26px; z-index: 1;
+  background: radial-gradient(ellipse at center, rgba(21,101,52,.32), transparent 70%);
+}
+.battle-hero { left: -3%; bottom: -6px; width: min(300px, 58vw); z-index: 3; }
+.battle-enemy { right: 3%; top: 2px; width: min(248px, 52vw); z-index: 2; }
+.combo-badge { left: auto; right: 3%; top: auto; bottom: 10px; z-index: 4; }
+@media (max-width: 640px) {
+  .battle-field { min-height: 272px; }
+  .battle-hero { width: 56vw; left: -5%; }
+  .battle-enemy { width: 50vw; right: 1%; }
+  .battle-effect-tag { font-size: .74rem; }
+  .combo-badge { right: 2%; bottom: 6px; min-width: 92px; padding: 7px 9px; }
+}
+
+/* Home: weapon-free hero. Only the adventure panel (and the hero
+   scenery inside it) changes colour with the selected area; the
+   rest of the screen keeps its colours. */
+.hero-plain-img { width: 100%; height: auto; display: block; }
+.home-hero-scene {
+  border-radius: 22px; padding: 10px 6px 2px;
+  background:
+    radial-gradient(circle at 82% 12%, rgba(253,224,71,.85), transparent 26%),
+    linear-gradient(180deg, #bae6fd 0%, #d9f99d 62%, #86efac 100%);
+  border: 2px solid rgba(74,222,128,.65);
+}
+.home-hero-scene-cave {
+  background:
+    radial-gradient(circle at 18% 16%, rgba(103,232,249,.75), transparent 24%),
+    radial-gradient(circle at 84% 78%, rgba(129,140,248,.65), transparent 30%),
+    linear-gradient(180deg, #312e81 0%, #4338ca 58%, #1e1b4b 100%);
+  border-color: rgba(129,140,248,.7);
+}
+.home-hero-scene-volcano {
+  background:
+    radial-gradient(circle at 80% 84%, rgba(249,115,22,.8), transparent 30%),
+    radial-gradient(circle at 16% 14%, rgba(254,215,170,.7), transparent 24%),
+    linear-gradient(180deg, #7c2d12 0%, #9a3412 55%, #450a0a 100%);
+  border-color: rgba(251,146,60,.75);
+}
+/* 0.6.3 contrast fix: forge item pills sit on a light panel. */
+.forge-title { color: #fff; text-shadow: 0 2px 0 rgba(15,23,42,.55); }
+.forge-item-bar .resource-pill {
+  color: var(--ink); background: linear-gradient(180deg, #fffbeb, #fef3c7);
+  border: 2px solid #f59e0b;
+}

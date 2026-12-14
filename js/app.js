@@ -373,9 +373,8 @@
       </div>
       <div class="home-main">
         <section class="panel adventure-main-panel area-theme-${area.theme}" aria-labelledby="adventure-main-title">
-          <div class="adventure-main-hero">
-            <div class="hero-art">${Art.heroSVG(equipped.id, { rarity: freeRarity, uid: 'home-hero' })}</div>
-            <span class="equipped-label">${escapeHtml(equipped.name)} ${rarityStars(freeRarity)}</span>
+          <div class="adventure-main-hero home-hero-scene home-hero-scene-${area.theme}">
+            <div class="hero-art home-hero-plain">${Art.heroPlain()}</div>
           </div>
           <div class="adventure-main-copy">
             <div class="area-selector" role="group" aria-label="ぼうけんエリアをえらぶ">${areaButtons}
@@ -1217,74 +1216,41 @@
     showScreen('adventureResult');
   }
 
-  // Forge screen: unlock weapons, raise the forge rank, choose the
-  // free-battle weapon. The collection itself lives on its own screen.
+  // Forge screen: items -> forge rank -> unowned weapons only.
+  // Owned weapons live in the collection screen; the forge is for
+  // unlocking new weapons and raising the shared forge rank.
   function renderUpgrade(message, success) {
     const current = profile();
     if (!current) { renderProfiles(); return; }
-    if (!upgradeWeaponId) upgradeWeaponId = current.equippedWeaponId;
-    const weapon = Data.weaponById(upgradeWeaponId);
-    const unlocked = current.unlockedWeapons[weapon.id];
-    const entry = current.collection[weapon.id];
     const freeRarity = Logic.standardRarity(current.forgeRank);
     const forgeCost = Logic.forgeRankCost(current.forgeRank);
-    const canUnlock = Logic.canUnlockWeapon(current, weapon);
     const canForge = Boolean(forgeCost && current.stones >= forgeCost);
     const nextFreeRarity = Logic.standardRarity(Math.min(5, current.forgeRank + 1));
-    const draftCap = Logic.rarityCapFor(current, weapon.id);
+    const lockedWeapons = Data.WEAPONS.filter((weapon) => !current.unlockedWeapons[weapon.id]);
 
     screens.upgrade.innerHTML = `
       <div class="upgrade-shell">
       <div class="top-bar upgrade-top-bar">
         <button id="upgrade-back" class="btn btn-ghost">← ホーム</button>
-        ${resourceBar(current)}
+        <h1 class="section-title forge-title" id="upgrade-title">🔨 かじや</h1>
       </div>
-      ${forgeMaterialBar(current)}
-      <div class="panel upgrade-select">
-        <div class="upgrade-select-copy">
-          <h1 class="section-title" id="upgrade-title">🔨 かじや</h1>
-          <p class="muted">コインで あたらしい<ruby>武器<rt>ぶき</rt></ruby>を かいほう。きょうかせきで かじやランクをあげると、ぼうけんのぶきこうほで ★がおおいぶきが でやすくなるよ。</p>
-          ${message && !success ? `<div class="unlock-banner">${escapeHtml(message)}</div>` : ''}
+      <section class="panel forge-items" aria-label="もっているアイテム">
+        <h2 class="section-title forge-section-title">もっているアイテム</h2>
+        <div class="resource-bar forge-item-bar">
+          <span class="resource-pill">🪙 コイン ${current.coins}</span>
+          <span class="resource-pill">💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${current.stones}</span>
+          ${materialSummary(current)}
         </div>
-        <div class="weapon-grid upgrade-weapon-grid weapon-grid-4">
-          ${Data.WEAPONS.map((item) => {
-            const itemUnlocked = current.unlockedWeapons[item.id];
-            const itemEntry = current.collection[item.id];
-            const ready = Logic.canUnlockWeapon(current, item);
-            return `
-            <button class="weapon-card ${upgradeWeaponId === item.id ? 'selected' : ''} ${itemUnlocked ? '' : 'weapon-locked'}" data-upgrade-weapon="${item.id}">
-              <span class="weapon-art-box">${Art.weaponArt(item.id, { rarity: itemUnlocked ? Math.max(1, itemEntry.bestRarity) : 1 })}</span>
-              <h3>${item.name}${ready ? '<span class="notice-dot">!</span>' : ''}</h3>
-              <p class="stat-line">${itemUnlocked
-                ? `さいこう ${rarityStars(itemEntry.bestRarity)}`
-                : `🔒 ${unlockCostText(item)}`}</p>
-            </button>`;
-          }).join('')}
-        </div>
-      </div>
-      <div class="upgrade-layout">
-        <section class="panel upgrade-hero">
-          <div class="hero-art">${Art.heroSVG(weapon.id, { rarity: unlocked ? Math.max(freeRarity, entry.bestRarity) : 1, uid: 'upgrade-hero' })}</div>
-          <div class="upgrade-hero-copy">
-            <h2>${weapon.icon} ${weapon.name}</h2>
-            <p>${escapeHtml(weapon.specialDescription)}</p>
-            ${unlocked ? `
-              <ul class="benefit-list forge-weapon-list">
-                <li>フリーバトル：${rarityStars(freeRarity)}／こうげきりょく ${Logic.weaponAttack(weapon, freeRarity)}</li>
-                <li>ぼうけんのこうほは ${rarityStars(draftCap)} まででるよ</li>
-              </ul>
-              <p class="muted small">つかったかいすうや さいこうレアリティは「ぶきずかん」で みられるよ。</p>
-              <p class="muted small">${current.equippedWeaponId === weapon.id
-                ? 'いまフリーバトルで そうびしているよ。「たたかいに いく」でホームへもどれるよ。'
-                : '「たたかいに いく」をおすと、このぶきをそうびしてホームへもどるよ。'}</p>`
-            : `
-              <p><strong>まだ かいほうしていないよ</strong></p>
-              <p class="muted">かいほうすると、ぼうけんのぶきこうほと フリーバトルに とうじょうするよ。</p>
-              <p class="cost-line"><strong>ひつようなもの：</strong> 🪙 ${weapon.unlockCost}コイン（いま ${current.coins}コイン）${weapon.materialId ? `<br>${Data.materialById(weapon.materialId).icon} ${Data.materialById(weapon.materialId).name} ${weapon.materialCost}こ（いま ${Logic.materialCount(current, weapon.materialId)}こ）<br><span class="muted small">${Data.areaById(Data.materialById(weapon.materialId).areaId).name}のボスを たおすと 1こ もらえるよ</span>` : ''}</p>`}
-          </div>
-        </section>
-        <section class="panel upgrade-detail">
-          <h2 class="section-title">かじやランク ${current.forgeRank}</h2>
+        ${message && !success ? `<div class="unlock-banner">${escapeHtml(message)}</div>` : ''}
+        ${success ? `
+          <div class="enhance-success" role="status">
+            <strong>✨ ${escapeHtml(success.title)}</strong>
+            <span>${escapeHtml(success.detail)}</span>
+          </div>` : ''}
+      </section>
+      <section class="panel forge-rank-panel" aria-label="かじやランク">
+        <div class="forge-rank-copy">
+          <h2 class="section-title forge-section-title">かじやランク ${current.forgeRank}</h2>
           <p class="level-stars forge-rank-stars">${rarityStars(current.forgeRank)}</p>
           <ul class="benefit-list">
             <li>ぼうけんのぶきこうほ：★がおおいぶきが でやすくなる</li>
@@ -1294,34 +1260,39 @@
             <li>フリーバトル：${rarityStars(freeRarity)}のぶきで たたかえる</li>
             ${forgeCost ? `<li>つぎのランク：フリーバトル ${rarityStars(nextFreeRarity)}、こうほも よくなる</li>` : '<li>かじやランクは さいこうだよ！</li>'}
           </ul>
-          <p class="muted small">ぶきこうほの★は、ずかんで てにいれた さいこうの★＋1まで。つかうほど、つよいぶきが でるようになるよ。</p>
-          ${success ? `
-            <div class="enhance-success" role="status">
-              <strong>✨ ${escapeHtml(success.title)}</strong>
-              <span>${escapeHtml(success.detail)}</span>
-              <span>のこり：🪙 ${current.coins}コイン ／ 💎 きょうかせき ${current.stones}こ</span>
-            </div>` : ''}
-          ${forgeCost ? `
-            <div class="compare-grid">
-              <div class="compare-box"><span>いまのランク</span><strong>${current.forgeRank}</strong></div>
-              <div class="arrow">→</div>
-              <div class="compare-box after"><span>つぎのランク</span><strong>${current.forgeRank + 1}</strong></div>
-            </div>
-            <p class="center cost-line"><strong>ひつようなもの：</strong> 💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${forgeCost}こ（いま ${current.stones}こ）</p>`
-          : '<div class="unlock-banner">かじやランクはさいだいまであがっています！</div>'}
-        </section>
-      </div>
-      <nav class="upgrade-action-bar" aria-label="かじやのそうさ">
+          ${forgeCost
+            ? `<p class="cost-line"><strong>ひつようなもの：</strong> 💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${forgeCost}こ（いま ${current.stones}こ）</p>`
+            : '<div class="unlock-banner">かじやランクはさいだいまであがっています！</div>'}
+        </div>
+        <button id="forge-rank-up" class="btn btn-gold forge-rank-button ${canForge ? 'enhance-ready' : ''}" ${canForge ? '' : 'disabled'}>
+          ${forgeCost ? (canForge ? '🔨 かじやランクを あげる！' : 'きょうかせきが たりないよ') : 'ランクMAX'}
+        </button>
+      </section>
+      <section class="panel forge-unlock-panel" aria-label="まだ かいほうしていないぶき">
+        <h2 class="section-title forge-section-title">あたらしいぶきの かいほう</h2>
+        <p class="muted">コインやエリアのそざいで かいほうすると、ぼうけんのぶきこうほと フリーバトルに とうじょうするよ。かいほうしたぶきは「ぶきずかん」で みられるよ。</p>
+        ${lockedWeapons.length ? `
+        <div class="forge-locked-grid">
+          ${lockedWeapons.map((weapon) => {
+            const ready = Logic.canUnlockWeapon(current, weapon);
+            const material = weapon.materialId ? Data.materialById(weapon.materialId) : null;
+            return `
+            <article class="forge-locked-card ${ready ? 'forge-locked-ready' : ''}">
+              <span class="weapon-art-box forge-locked-art">${Art.weaponArt(weapon.id, { rarity: 1, silhouette: true })}</span>
+              <h3>${weapon.icon} ${weapon.name}${ready ? '<span class="notice-dot">!</span>' : ''}</h3>
+              <p class="forge-locked-desc">${escapeHtml(weapon.specialDescription)}</p>
+              <p class="cost-line forge-locked-cost"><strong>かいほう：</strong> 🪙 ${weapon.unlockCost}コイン（いま ${current.coins}）${material ? `<br>${material.icon} ${material.name} ${weapon.materialCost}こ（いま ${Logic.materialCount(current, material.id)}こ）<br><span class="muted small">${Data.areaById(material.areaId).name}のボスを たおすと 1こ もらえるよ</span>` : ''}</p>
+              <button class="btn btn-gold forge-unlock-button ${ready ? 'enhance-ready' : ''}" data-unlock-weapon="${weapon.id}" ${ready ? '' : 'disabled'}>
+                ${ready ? `🔓 ${unlockCostText(weapon)}で かいほう！` : 'まだ かいほうできないよ'}
+              </button>
+            </article>`;
+          }).join('')}
+        </div>`
+        : '<div class="unlock-banner forge-all-unlocked">🎉 ぶきは ぜんぶ かいほうしたよ！「ぶきずかん」で コレクションを みてみよう。</div>'}
+      </section>
+      <nav class="upgrade-action-bar forge-action-bar" aria-label="かじやのそうさ">
         <button id="upgrade-home" class="btn">🏠 ホームへ</button>
-        <button id="upgrade-zukan" class="btn btn-gold">📖 ぶきずかん</button>
-        ${unlocked
-          ? `<button id="forge-rank-up" class="btn btn-gold ${canForge ? 'enhance-ready' : ''}" ${canForge ? '' : 'disabled'}>
-               ${forgeCost ? (canForge ? '🔨 かじやランクアップ！' : 'きょうかせきが たりないよ') : 'ランクMAX'}
-             </button>`
-          : `<button id="unlock-weapon" class="btn btn-gold ${canUnlock ? 'enhance-ready' : ''}" ${canUnlock ? '' : 'disabled'}>
-               ${canUnlock ? `🔓 ${unlockCostText(weapon)}で かいほう！` : 'まだ かいほうできないよ'}
-             </button>`}
-        <button id="upgrade-battle" class="btn btn-primary" ${unlocked ? '' : 'disabled'}>⚔️ たたかいに いく</button>
+        <button id="upgrade-zukan" class="btn btn-gold">📖 ぶきずかんを みる</button>
       </nav>
       </div>`;
 
@@ -1332,24 +1303,9 @@
       Audio.click();
       renderZukan();
     });
-    document.getElementById('upgrade-battle').addEventListener('click', () => {
-      Audio.unlock(); Audio.click();
-      if (unlocked) {
-        current.equippedWeaponId = weapon.id;
-        persist();
-      }
-      renderHome();
-    });
-    screens.upgrade.querySelectorAll('[data-upgrade-weapon]').forEach((button) => {
+    screens.upgrade.querySelectorAll('[data-unlock-weapon]').forEach((button) => {
       button.addEventListener('click', () => {
-        upgradeWeaponId = button.dataset.upgradeWeapon;
-        Audio.click();
-        renderUpgrade();
-      });
-    });
-    const unlockButton = document.getElementById('unlock-weapon');
-    if (unlockButton) {
-      unlockButton.addEventListener('click', () => {
+        const weapon = Data.weaponById(button.dataset.unlockWeapon);
         if (!Logic.unlockWeapon(current, weapon)) return;
         current.equippedWeaponId = weapon.id;
         persist();
@@ -1359,7 +1315,7 @@
           detail: 'ぼうけんのぶきこうほと フリーバトルに とうじょうするよ。'
         });
       });
-    }
+    });
     const forgeButton = document.getElementById('forge-rank-up');
     if (forgeButton) {
       forgeButton.addEventListener('click', () => {
@@ -1485,16 +1441,21 @@
         <section class="battle-stage" aria-label="バトルがめん">
           <div class="battle-top">
             <div class="enemy-status">
-              <div class="enemy-name" id="battle-title">${enemy.name}</div>
+              <div class="battle-top-row">
+                <div class="enemy-name" id="battle-title">${enemy.name}</div>
+                <span class="battle-round-tag">ラウンド ${battle.round}</span>
+                ${battle.mode === 'adventure' ? `<span class="battle-node-tag">${battle.node.icon} ${escapeHtml(battle.node.label)}${battle.hint ? ' ／ 👓 ヒントのめがね' : ''}</span>` : ''}
+              </div>
               <div class="hp-track"><div id="enemy-hp-fill" class="hp-fill" style="width:${hpRatio}%"></div></div>
-              <div class="hp-text">HP <span id="enemy-hp-text">${battle.enemyHp}</span> / ${enemy.maxHp}</div>
+              <div class="battle-top-row battle-weapon-row">
+                <span class="hp-text">HP <span id="enemy-hp-text">${battle.enemyHp}</span> / ${enemy.maxHp}</span>
+                <span class="battle-weapon-tag">${weapon.icon} ${escapeHtml(weapon.name)} ${rarityStars(battle.rarity)}</span>
+                <span class="battle-effect-tag">${escapeHtml(weapon.specialDescription)}</span>
+              </div>
             </div>
             <button id="quit-battle" class="btn btn-ghost btn-small">${battle.mode === 'adventure' ? 'マップへ' : 'ホームへ'}</button>
           </div>
           <div class="battle-field" id="battle-field">
-            <span class="round-label">ラウンド ${battle.round}</span>
-            ${battle.mode === 'adventure' ? `<span class="adventure-battle-chip">${battle.node.icon} ${escapeHtml(battle.node.label)}${battle.hint ? ' ／ 👓 ヒントのめがね' : ''}</span>` : ''}
-            <span class="battle-weapon-chip">${weapon.icon} ${escapeHtml(weapon.name)} ${rarityStars(battle.rarity)}</span>
             <div class="battle-enemy ${battle.mode === 'adventure' ? 'adventure-enemy-' + battle.node.type : ''}" id="battle-enemy">${Art.enemyArt(enemy.artId || enemy.id)}</div>
             <div class="battle-hero" id="battle-hero">
               ${Art.heroSVG(weapon.id, { rarity: battle.rarity, uid: 'battle-hero' })}
