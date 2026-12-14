@@ -675,6 +675,12 @@
     let desktopLines = '';
     let mobileLines = '';
     const addLine = (from, to, cls) => {
+      // Glow is a wide translucent underlay stroke instead of an SVG
+      // drop-shadow filter, which is expensive on low-end tablet GPUs.
+      if (cls) {
+        desktopLines += `<line class="path-glow ${cls}" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" vector-effect="non-scaling-stroke"/>`;
+        mobileLines += `<line class="path-glow ${cls}" x1="${from.mx}" y1="${from.my}" x2="${to.mx}" y2="${to.my}" vector-effect="non-scaling-stroke"/>`;
+      }
       desktopLines += `<line class="path-line ${cls}" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" vector-effect="non-scaling-stroke"/>`;
       mobileLines += `<line class="path-line ${cls}" x1="${from.mx}" y1="${from.my}" x2="${to.mx}" y2="${to.my}" vector-effect="non-scaling-stroke"/>`;
     };

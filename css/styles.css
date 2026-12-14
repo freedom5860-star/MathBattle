@@ -2672,3 +2672,93 @@ html { scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
 
 /* Toast sits above the sticky bottom action bars. */
 .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+/* ---- 0.7.2: landscape battle two columns + cheaper map painting ----
+   Fire HD portrait froze/reloaded on the adventure map. The map used many
+   CSS drop-shadow filters (one layer per scenery/footprint/marker), an
+   infinitely animating box-shadow glow, and SVG filter glows on paths.
+   The rules below keep the same look with cheaper paint: text-shadow for
+   emoji, a wide translucent stroke underlay for path glow (see app.js),
+   a transform/opacity ring pulse instead of animated box-shadow, and no
+   backdrop-filter blur. No scenery, node, highlight or marker is removed. */
+.adventure-terrain { contain: layout paint; }
+.map-scene, .map-footprint, .map-start-marker, .terrain-castle,
+.map-hero-marker, .adventure-node-icon {
+  filter: none;
+  text-shadow: 0 4px 6px rgba(0,0,0,.45);
+}
+.map-hero-pin { filter: none; }
+.map-hero-pin-inner { text-shadow: 0 0 10px rgba(250,204,21,.95), 0 3px 5px rgba(0,0,0,.5); will-change: transform; }
+.path-line.chosen-path, .path-line.next-path { filter: none; }
+.path-glow { stroke-width: 15; stroke-linecap: round; fill: none; }
+.path-glow.chosen-path { stroke: rgba(74,222,128,.32); }
+.path-glow.next-path { stroke: rgba(250,204,21,.34); stroke-dasharray: 10 7; }
+.map-node.cut-off { filter: none; }
+.map-node.cut-off .map-node-circle {
+  background: linear-gradient(180deg, #e5e7eb, #cbd5e1); border-color: #94a3b8;
+}
+.map-node.cut-off .map-node-art { opacity: .55; }
+.map-node.reachable .map-node-circle { position: relative; animation: none; }
+.map-node.reachable .map-node-circle::after {
+  content: ""; position: absolute; inset: -10px; border-radius: 50%;
+  border: 4px solid rgba(250,204,21,.75); pointer-events: none;
+  animation: node-ring 1.2s ease-in-out infinite;
+}
+@keyframes node-ring { 50% { opacity: .3; transform: scale(1.1); } }
+body.no-animation .map-node.reachable .map-node-circle::after { animation: none; }
+.adventure-hero-panel .hero-art { filter: none; }
+.modal-backdrop { backdrop-filter: none; background: rgba(15,23,42,.72); }
+.upgrade-action-bar, .zukan-action-bar {
+  backdrop-filter: none; background: rgba(15,23,42,.96);
+}
+
+/* Landscape screens with limited height (tablet landscape, phone
+   landscape): battle becomes two columns so the question and choices
+   are visible without scrolling. Portrait phones and tall PC windows
+   keep the existing stacked layout. */
+@media (orientation: landscape) and (max-height: 860px) {
+  #screen-battle {
+    height: calc(100dvh - max(8px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)));
+  }
+  .battle-wrap {
+    width: min(100%, 1180px); height: 100%;
+    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, .75fr);
+    grid-template-rows: minmax(0, 1fr); gap: 10px; align-items: stretch;
+  }
+  .battle-stage {
+    min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr);
+    padding: 10px; border-radius: 24px;
+  }
+  .battle-top { padding: 6px 8px; gap: 6px; min-width: 0; }
+  .enemy-status { flex: 1 1 0; min-width: 0; }
+  .battle-top-row { flex-wrap: nowrap; gap: 5px; min-width: 0; }
+  .battle-top-row > * { min-width: 0; }
+  .enemy-name { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .battle-round-tag, .battle-node-tag, .battle-weapon-tag, .battle-effect-tag {
+    padding: 2px 7px; font-size: .72rem; line-height: 1.35; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .battle-effect-tag { display: none; }
+  .hp-track { height: 17px; margin-top: 3px; }
+  .hp-text { font-size: .82rem; white-space: nowrap; }
+  #quit-battle { min-height: 44px; padding: 7px 10px; white-space: nowrap; flex: 0 0 auto; }
+  .battle-field { min-height: 0; height: 100%; }
+  .battle-hero { left: 0; bottom: 0; width: min(300px, 34vw, 54vh); max-height: 100%; }
+  .battle-enemy { right: 1%; top: 0; width: min(280px, 32vw, 52vh); max-height: 92%; }
+  .battle-hero .hero-integrated-img, .battle-enemy .monster-img {
+    max-height: 100%; object-fit: contain;
+  }
+  .combo-badge { min-width: 84px; padding: 6px 8px; }
+  .combo-badge strong { font-size: 1.5rem; }
+  .question-panel {
+    margin-top: 0; padding: 12px; min-height: 0;
+    display: flex; flex-direction: column; justify-content: center; gap: 6px;
+  }
+  .feedback { min-height: 1.7rem; font-size: 1rem; line-height: 1.3; }
+  .problem { margin: 0; font-size: clamp(2.2rem, 10vh, 4rem); }
+  .dots-row { min-height: 0; margin-bottom: 2px; }
+  .dots-row:empty { display: none; }
+  .dot { width: 15px; height: 15px; }
+  .choices { grid-template-columns: 1fr; gap: 10px; }
+  .choice-btn { min-height: clamp(52px, 13vh, 78px); border-radius: 19px; }
+}
