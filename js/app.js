@@ -286,11 +286,19 @@
     return Boolean(cost && current.stones >= cost);
   }
 
+  // Header wallet: coins and stones only. Area materials are shown
+  // inside the forge screen, where they are actually spent.
   function resourceBar(current) {
     return `
       <div class="resource-bar" aria-label="もっているアイテム">
         <span class="resource-pill">🪙 コイン ${current.coins}</span>
         <span class="resource-pill">💎 <ruby>強化石<rt>きょうかせき</rt></ruby> ${current.stones}</span>
+      </div>`;
+  }
+
+  function forgeMaterialBar(current) {
+    return `
+      <div class="resource-bar forge-material-bar" aria-label="エリアのそざい">
         ${materialSummary(current)}
       </div>`;
   }
@@ -444,20 +452,14 @@
               </button>`;
             }).join('')}
           </div>
-          <div class="weapon-grid weapon-grid-4 free-weapon-grid">
-            ${Data.WEAPONS.map((weapon) => {
-              const unlocked = current.unlockedWeapons[weapon.id];
-              return `
-              <button class="weapon-card ${current.equippedWeaponId === weapon.id ? 'selected' : ''} ${unlocked ? '' : 'weapon-locked'}" data-weapon="${weapon.id}" ${unlocked ? '' : 'disabled'} aria-pressed="${current.equippedWeaponId === weapon.id}">
-                <span class="weapon-art-box">${Art.weaponArt(weapon.id, { rarity: unlocked ? freeRarity : 1 })}</span>
+          <p class="free-weapon-selected" aria-live="polite">そうび中：${escapeHtml(equipped.name)} ${rarityStars(freeRarity)}／こうげきりょく ${Logic.weaponAttack(equipped, freeRarity)}</p>
+          <div class="free-weapon-strip" role="group" aria-label="フリーバトルのぶきをえらぶ">
+            ${Data.WEAPONS.filter((weapon) => current.unlockedWeapons[weapon.id]).map((weapon) => `
+              <button class="weapon-card free-weapon-chip ${current.equippedWeaponId === weapon.id ? 'selected' : ''}" data-weapon="${weapon.id}" aria-pressed="${current.equippedWeaponId === weapon.id}" aria-label="${escapeHtml(weapon.name)} ${rarityStars(freeRarity)}">
+                <span class="weapon-art-box">${Art.weaponArt(weapon.id, { rarity: freeRarity })}</span>
                 <h3>${weapon.name}</h3>
-                ${unlocked
-                  ? `<p class="level-stars">${rarityStars(freeRarity)}</p>
-                     <p class="stat-line">こうげきりょく ${Logic.weaponAttack(weapon, freeRarity)}</p>`
-                  : `<p class="stat-line">🔒 コイン${weapon.unlockCost}</p>
-                     <p class="level-stars">☆☆☆☆☆</p>`}
-              </button>`;
-            }).join('')}
+                <p class="level-stars">${rarityStars(freeRarity)}</p>
+              </button>`).join('')}
           </div>
           <button id="start-battle" class="btn btn-primary free-start-button">⚔️ フリーバトル スタート</button>
           <p class="muted center small free-battle-desc">${escapeHtml(Data.enemyById(selectedEnemyId).description)}</p>
@@ -1237,6 +1239,7 @@
         <button id="upgrade-back" class="btn btn-ghost">← ホーム</button>
         ${resourceBar(current)}
       </div>
+      ${forgeMaterialBar(current)}
       <div class="panel upgrade-select">
         <div class="upgrade-select-copy">
           <h1 class="section-title" id="upgrade-title">🔨 かじや</h1>
