@@ -1,4 +1,4 @@
-/* きたえろ！コンボフォージ Service Worker (0.6.3)
+/* きたえろ！コンボフォージ Service Worker (0.6.4)
  *
  * Cache strategy:
  * - Page navigations are network-first, so a newly published version is
@@ -9,7 +9,7 @@
  *   caches are deleted on activation.
  * - Save data lives in localStorage and is never touched here.
  */
-const VERSION = '0.6.3';
+const VERSION = '0.6.4';
 const CACHE_NAME = `combo-forge-${VERSION}`;
 
 const PRECACHE_URLS = [

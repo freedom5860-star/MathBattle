@@ -373,7 +373,7 @@
       </div>
       <div class="home-main">
         <section class="panel adventure-main-panel area-theme-${area.theme}" aria-labelledby="adventure-main-title">
-          <div class="adventure-main-hero home-hero-scene home-hero-scene-${area.theme}">
+          <div class="adventure-main-hero">
             <div class="hero-art home-hero-plain">${Art.heroPlain()}</div>
           </div>
           <div class="adventure-main-copy">
@@ -1231,7 +1231,6 @@
     screens.upgrade.innerHTML = `
       <div class="upgrade-shell">
       <div class="top-bar upgrade-top-bar">
-        <button id="upgrade-back" class="btn btn-ghost">← ホーム</button>
         <h1 class="section-title forge-title" id="upgrade-title">🔨 かじや</h1>
       </div>
       <section class="panel forge-items" aria-label="もっているアイテム">
@@ -1297,7 +1296,6 @@
       </div>`;
 
     const goHome = () => { Audio.click(); renderHome(); };
-    document.getElementById('upgrade-back').addEventListener('click', goHome);
     document.getElementById('upgrade-home').addEventListener('click', goHome);
     document.getElementById('upgrade-zukan').addEventListener('click', () => {
       Audio.click();
@@ -1355,8 +1353,7 @@
 
     screens.zukan.innerHTML = `
       <div class="zukan-shell">
-        <div class="top-bar upgrade-top-bar">
-          <button id="zukan-back" class="btn btn-ghost">← ホーム</button>
+        <div class="top-bar upgrade-top-bar zukan-top-bar">
           ${resourceBar(current)}
         </div>
         <section class="panel zukan-head">
@@ -1409,7 +1406,6 @@
       </div>`;
 
     const goHome = () => { Audio.click(); renderHome(); };
-    document.getElementById('zukan-back').addEventListener('click', goHome);
     document.getElementById('zukan-home').addEventListener('click', goHome);
     document.getElementById('zukan-forge').addEventListener('click', () => {
       Audio.click();

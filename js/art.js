@@ -1,8 +1,8 @@
 (function (root) {
   'use strict';
 
-  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.6.3';
-  const ASSET_VERSION = '0.6.3';
+  const HERO_IMAGE_SRC = 'assets/hero-e.webp?v=0.6.4';
+  const ASSET_VERSION = '0.6.4';
 
   function evolutionStage(rarity) {
     const value = Math.min(5, Math.max(1, Math.floor(rarity) || 1));

@@ -2195,3 +2195,18 @@ body.no-animation .map-hero-pin, body.no-animation .map-hero-pin-inner { animati
   color: var(--ink); background: linear-gradient(180deg, #fffbeb, #fef3c7);
   border: 2px solid #f59e0b;
 }
+
+/* ---- 0.6.4: home hero without panel, forge scroll/button ---- */
+/* Hero sits directly on the adventure panel: no scenery box around it. */
+.adventure-main-hero { background: none; border: none; border-radius: 0; padding: 0; box-shadow: none; }
+.home-hero-plain { background: none; border: none; box-shadow: none; }
+/* Forge rank button flows under the copy, left aligned, never floating. */
+.forge-rank-panel { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.forge-rank-button { width: min(440px, 100%); justify-self: start; white-space: normal; }
+/* Forge screen must scroll to the end of the locked-weapon list.
+   The old desktop one-viewport rule locked body overflow hidden. */
+body:has(#screen-upgrade:not([hidden])) { height: auto; overflow: visible; }
+#screen-upgrade { height: auto; min-height: 0; }
+.upgrade-shell { height: auto; grid-template-rows: none; padding-bottom: 96px; }
+.zukan-shell { padding-bottom: 96px; }
+.zukan-top-bar { justify-content: flex-end; }
