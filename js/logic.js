@@ -270,6 +270,19 @@
     return material;
   }
 
+  // A weapon that has never been used (collection used count 0) always
+  // appears at rarity 1 in the draft and in switch-weapon rewards, so
+  // the rarity-1 collection slot can always be filled. Forge-rank odds
+  // and the cap guarantee only apply to weapons with a use record.
+  function weaponUsedCount(profile, weaponId) {
+    const entry = profile && profile.collection ? profile.collection[weaponId] : null;
+    return entry ? Math.max(0, Math.floor(Number(entry.used) || 0)) : 0;
+  }
+
+  function isUnusedWeapon(profile, weaponId) {
+    return weaponUsedCount(profile, weaponId) === 0;
+  }
+
   // A weapon can appear at most one star above the best rarity recorded
   // in the collection (unused weapons cap at 2), so high rarities are
   // earned by using the weapon rather than appearing out of nowhere.
@@ -315,18 +328,27 @@
   // Each weapon type appears at most once, so while only the two starter
   // weapons are unlocked the draft shows exactly two candidates. From
   // forge rank 3, one candidate is guaranteed to appear at its rarity cap
-  // so raising the forge rank is something the player can feel.
+  // so raising the forge rank is something the player can feel. Unused
+  // weapons always appear at rarity 1 and are excluded from the
+  // guarantee; if every candidate is unused, no guarantee is applied.
   function draftCandidates(profile, rng, areaId) {
     const random = typeof rng === 'function' ? rng : Math.random;
     const pool = shuffle(unlockedWeaponIds(profile), random);
     const forgeRank = profile && profile.forgeRank ? profile.forgeRank : 1;
     const candidates = pool.slice(0, 3).map((weaponId) => {
       const cap = effectiveRarityCap(profile, weaponId, areaId);
-      return { weaponId, rarity: rollRarity(forgeRank, random, 0, cap), cap };
+      const unused = isUnusedWeapon(profile, weaponId);
+      return {
+        weaponId,
+        rarity: unused ? 1 : rollRarity(forgeRank, random, 0, cap),
+        cap,
+        unused
+      };
     });
-    if (forgeRank >= 3 && candidates.length) {
-      const bestCap = Math.max(...candidates.map((item) => item.cap));
-      const guaranteed = candidates.filter((item) => item.cap === bestCap);
+    const guaranteePool = candidates.filter((item) => !item.unused);
+    if (forgeRank >= 3 && guaranteePool.length) {
+      const bestCap = Math.max(...guaranteePool.map((item) => item.cap));
+      const guaranteed = guaranteePool.filter((item) => item.cap === bestCap);
       const pick = guaranteed[Math.floor(random() * guaranteed.length)];
       pick.rarity = pick.cap;
     }
@@ -336,7 +358,9 @@
   // Reward after defeating an enemy: switch weapon / raise rarity / item.
   // Balance B: switching inherits the current rarity (within the area
   // cap), so the choice is "forge +1" vs "try a new weapon at the same
-  // strength". At the area cap the forge slot becomes coins + a stone
+  // strength". Exception: switching to a never-used weapon starts it at
+  // rarity 1 instead of inheriting, so its rarity-1 slot can be filled.
+  // At the area cap the forge slot becomes coins + a stone
   // instead of a meaningless rarity-up.
   function rewardChoices(currentWeapon, profile, strong, rng, areaId) {
     const random = typeof rng === 'function' ? rng : Math.random;
@@ -353,7 +377,11 @@
       ? { kind: 'capReward', coins: 30, stones: 1, rarity: currentRarity }
       : { kind: 'rarityUp', rarity: currentRarity + 1 };
     return [
-      { kind: 'newWeapon', weaponId: newWeaponId, rarity: currentRarity },
+      {
+        kind: 'newWeapon',
+        weaponId: newWeaponId,
+        rarity: isUnusedWeapon(profile, newWeaponId) ? 1 : currentRarity
+      },
       forgeChoice,
       { kind: 'item', itemId: item.id }
     ];
@@ -677,6 +705,8 @@
     unlockWeapon,
     grantBossMaterial,
     rollRarity,
+    weaponUsedCount,
+    isUnusedWeapon,
     rarityCapFor,
     areaRarityCap,
     effectiveRarityCap,

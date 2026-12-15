@@ -201,11 +201,23 @@
     return null;
   }
 
-  function defaultRewardChoices(currentWeapon, areaCap) {
+  function isUnusedInCollection(collection, weaponId) {
+    const entry = collection && typeof collection === 'object' ? collection[weaponId] : null;
+    return !entry || safeNumber(entry.used, 0, 0, 999999) === 0;
+  }
+
+  function defaultRewardChoices(currentWeapon, areaCap, collection) {
     const cap = areaCap || 5;
     const other = Data.WEAPONS.find((weapon) => weapon.id !== currentWeapon.weaponId) || Data.WEAPONS[0];
     return [
-      { kind: 'newWeapon', weaponId: other.id, rarity: Math.min(cap, currentWeapon.rarity) },
+      {
+        kind: 'newWeapon',
+        weaponId: other.id,
+        // Never-used weapons start at rarity 1 instead of inheriting.
+        rarity: isUnusedInCollection(collection, other.id)
+          ? 1
+          : Math.min(cap, currentWeapon.rarity)
+      },
       currentWeapon.rarity >= cap
         ? { kind: 'capReward', coins: 30, stones: 1, rarity: cap }
         : { kind: 'rarityUp', rarity: Math.min(cap, currentWeapon.rarity + 1) },
@@ -294,8 +306,11 @@
     draftCandidates = draftCandidates.filter((item, index) =>
       draftCandidates.findIndex((other) => other.weaponId === item.weaponId) === index);
     // Candidates saved before the collection cap existed are capped too.
+    // Never-used weapons always appear at rarity 1.
     draftCandidates.forEach((item) => {
-      item.rarity = Math.min(item.rarity, collectionRarityCap(collection, item.weaponId), areaCap);
+      item.rarity = isUnusedInCollection(collection, item.weaponId)
+        ? 1
+        : Math.min(item.rarity, collectionRarityCap(collection, item.weaponId), areaCap);
     });
     if (phase === 'draft' && !draftCandidates.length) {
       draftCandidates = [
@@ -308,8 +323,13 @@
       : [];
     pendingChoices.forEach((choice) => {
       // Balance B: a switch candidate inherits the current rarity, so it
-      // is only bounded by the area cap, not the collection cap.
-      if (choice.kind === 'newWeapon') choice.rarity = Math.min(choice.rarity, areaCap);
+      // is only bounded by the area cap, not the collection cap. A
+      // never-used weapon instead starts at rarity 1.
+      if (choice.kind === 'newWeapon') {
+        choice.rarity = isUnusedInCollection(collection, choice.weaponId)
+          ? 1
+          : Math.min(choice.rarity, areaCap);
+      }
       if (choice.kind === 'rarityUp') choice.rarity = Math.min(choice.rarity, areaCap);
     });
     // A saved rarity-up at the area cap becomes the alternative reward.
@@ -319,7 +339,7 @@
         : choice
     ));
     if (phase === 'reward' && pendingChoices.length < 3) {
-      pendingChoices = defaultRewardChoices(weapon, areaCap);
+      pendingChoices = defaultRewardChoices(weapon, areaCap, collection);
     }
     const usedWeaponIds = Array.isArray(value.usedWeaponIds)
       ? value.usedWeaponIds.filter((id) => Data.WEAPONS.some((weaponItem) => weaponItem.id === id)).slice(0, 20)

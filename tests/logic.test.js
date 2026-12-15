@@ -356,8 +356,10 @@ test('draft rarity is capped by collection best + 1, forge rank guarantees a cap
       assert.ok(item.rarity <= 2, 'no candidate above the unused cap');
     });
   }
-  // From forge rank 3, one candidate appears at its cap.
+  // From forge rank 3, one candidate appears at its cap. The guarantee
+  // only applies to weapons with a use record, so mark them used.
   profile.forgeRank = 3;
+  Object.values(profile.collection).forEach((entry) => { entry.used = 1; });
   profile.collection.flame_sword.bestRarity = 2; // cap 3
   for (let seed = 1; seed <= 200; seed += 1) {
     const candidates = Logic.draftCandidates(profile, seededRng(seed));
@@ -372,6 +374,8 @@ test('draft rarity is capped by collection best + 1, forge rank guarantees a cap
 test('reward choices inherit rarity on switch and cap by area (balance A+B)', () => {
   const profile = Storage.createProfile('red');
   profile.unlockedWeapons.ice_lance = true;
+  // Switch candidates inherit rarity only when they have a use record.
+  Object.values(profile.collection).forEach((entry) => { entry.used = 1; });
   for (let seed = 1; seed <= 100; seed += 1) {
     const choices = Logic.rewardChoices({ weaponId: 'flame_sword', rarity: 2 }, profile, false, seededRng(seed), 'forest');
     assert.deepEqual(choices.map((choice) => choice.kind), ['newWeapon', 'rarityUp', 'item']);
@@ -406,7 +410,7 @@ test('draft candidates respect the area rarity cap as well as the collection cap
   profile.unlockedWeapons.ice_lance = true;
   profile.unlockedWeapons.star_staff = true;
   profile.forgeRank = 5;
-  Object.values(profile.collection).forEach((entry) => { entry.bestRarity = 5; });
+  Object.values(profile.collection).forEach((entry) => { entry.bestRarity = 5; entry.used = 1; });
   for (let seed = 1; seed <= 300; seed += 1) {
     Logic.draftCandidates(profile, seededRng(seed), 'forest')
       .forEach((item) => assert.ok(item.rarity <= 3, 'forest draft caps at 3'));
@@ -420,6 +424,53 @@ test('draft candidates respect the area rarity cap as well as the collection cap
     assert.ok(candidates.some((item) => item.rarity === 3), 'one candidate at the forest cap');
   }
   assert.equal(Logic.effectiveRarityCap(profile, 'ice_lance', 'forest'), 3);
+});
+
+test('never-used weapons appear at rarity 1 in draft and switch rewards', () => {
+  const profile = Storage.createProfile('blue');
+  profile.unlockedWeapons.ice_lance = true;
+  profile.unlockedWeapons.star_staff = true;
+  // Even at the highest forge rank, unused weapons stay at rarity 1,
+  // and the rank-3+ cap guarantee does not lift them.
+  profile.forgeRank = 5;
+  for (let seed = 1; seed <= 300; seed += 1) {
+    Logic.draftCandidates(profile, seededRng(seed), 'volcano').forEach((item) => {
+      assert.equal(item.rarity, 1, 'unused draft candidate is rarity 1');
+    });
+  }
+  // Switch reward to an unused weapon starts at rarity 1 instead of
+  // inheriting the current rarity.
+  for (let seed = 1; seed <= 100; seed += 1) {
+    const choices = Logic.rewardChoices(
+      { weaponId: 'flame_sword', rarity: 4 }, profile, false, seededRng(seed), 'volcano');
+    assert.equal(choices[0].kind, 'newWeapon');
+    assert.equal(choices[0].rarity, 1, 'unused switch candidate is rarity 1');
+  }
+  // Once a weapon has a use record, forge-rank odds and inheritance
+  // apply again, while still-unused candidates remain rarity 1.
+  profile.collection.flame_sword.used = 1;
+  profile.collection.flame_sword.bestRarity = 5;
+  profile.collection.thunder_hammer.used = 1;
+  profile.collection.thunder_hammer.bestRarity = 5;
+  let sawGuaranteedCap = false;
+  for (let seed = 1; seed <= 300; seed += 1) {
+    const candidates = Logic.draftCandidates(profile, seededRng(seed), 'volcano');
+    candidates.forEach((item) => {
+      if (Logic.isUnusedWeapon(profile, item.weaponId)) {
+        assert.equal(item.rarity, 1, 'unused candidate stays rarity 1 beside used ones');
+      }
+    });
+    if (candidates.some((item) => !Logic.isUnusedWeapon(profile, item.weaponId) && item.rarity === 5)) {
+      sawGuaranteedCap = true;
+    }
+  }
+  assert.ok(sawGuaranteedCap, 'cap guarantee still applies to used weapons');
+  // Switching to a used weapon inherits rarity as before.
+  const usedOnly = Storage.createProfile('red');
+  Object.values(usedOnly.collection).forEach((entry) => { entry.used = 1; });
+  const inherited = Logic.rewardChoices(
+    { weaponId: 'flame_sword', rarity: 3 }, usedOnly, false, seededRng(7), 'cave');
+  assert.equal(inherited[0].rarity, 3, 'used switch candidate inherits rarity');
 });
 
 test('corrupt save data recovers to a safe default', () => {
@@ -656,7 +707,8 @@ test('in-progress 0.2.0 adventure converts to weapon instance and items', () => 
       }
     }]
   });
-  assert.deepEqual(cappedDraft.profiles[0].adventure.draftCandidates.map((item) => item.rarity), [2, 2]);
+  // Both are never-used weapons, so they load at rarity 1.
+  assert.deepEqual(cappedDraft.profiles[0].adventure.draftCandidates.map((item) => item.rarity), [1, 1]);
 });
 
 
